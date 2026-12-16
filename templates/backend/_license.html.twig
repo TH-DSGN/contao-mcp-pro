@@ -1,0 +1,89 @@
+{% set dl = 'contao_mcp_license' %}
+{% set lt = license_tab %}
+{% set ev = lt.evaluation %}
+
+<h2>{{ 'MCP_LICENSE.headline'|trans({}, dl) }}</h2>
+
+{% if lt.reminder or not ev.active %}
+    <p class="msg {{ ev.active ? 'ok' : 'err' }}">
+        {{ ('MCP_LICENSE.reason_' ~ (ev.reason ?: ev.state))|trans({}, dl)|format(lt.valid_until ? lt.valid_until|date('d.m.Y') : '', ev.domain ?: '–', ev.token ? ev.token.domain : '–') }}
+    </p>
+{% endif %}
+
+<div class="row">
+    <div>{{ 'MCP_LICENSE.state'|trans({}, dl) }}</div>
+    <div><strong>{{ ('MCP_LICENSE.state_' ~ ev.state)|trans({}, dl) }}</strong> <span class="muted">({{ ev.active ? 'MCP_LICENSE.tools_on'|trans({}, dl) : 'MCP_LICENSE.tools_off'|trans({}, dl) }})</span></div>
+    <div>{{ 'MCP_LICENSE.domain'|trans({}, dl) }}</div>
+    <div>{% if ev.domain %}<code>{{ ev.domain }}</code>{% else %}<span class="muted">{{ 'MCP_LICENSE.no_domain'|trans({}, dl) }}</span>{% endif %}</div>
+    {% if ev.token %}
+        <div>{{ 'MCP_LICENSE.licensed_domain'|trans({}, dl) }}</div>
+        <div><code>{{ ev.token.domain }}</code></div>
+        <div>{{ 'MCP_LICENSE.plan'|trans({}, dl) }}</div>
+        <div>{{ ('MCP_LICENSE.plan_' ~ (ev.token.plan ?: 'none'))|trans({}, dl) }}</div>
+        <div>{{ 'MCP_LICENSE.valid_until'|trans({}, dl) }}</div>
+        <div>{{ lt.valid_until ? lt.valid_until|date('d.m.Y') : 'MCP_LICENSE.unlimited'|trans({}, dl) }}{% if ev.daysLeft is not null %} <span class="muted">({{ 'MCP_LICENSE.days_left'|trans({}, dl)|format(ev.daysLeft) }})</span>{% endif %}</div>
+        <div>{{ 'MCP_LICENSE.token_expires'|trans({}, dl) }}</div>
+        <div>{{ lt.expires_at|date('d.m.Y H:i') }} <span class="muted">{{ 'MCP_LICENSE.token_expires_hint'|trans({}, dl) }}</span></div>
+    {% endif %}
+    {% if ev.licenseId %}
+        <div>{{ 'MCP_LICENSE.license_id'|trans({}, dl) }}</div>
+        <div><code>{{ ev.licenseId }}</code></div>
+    {% endif %}
+</div>
+
+{% if lt.development %}
+    <p class="muted">{{ 'MCP_LICENSE.development_hint'|trans({}, dl) }}</p>
+{% else %}
+    <p>
+        {% if ev.state in ['unlicensed', 'trial', 'expired'] %}
+            <a href="{{ lt.checkout_url }}" target="_blank" rel="noopener" class="tl_submit">{{ 'MCP_LICENSE.buy'|trans({}, dl) }}</a>
+        {% endif %}
+        <a href="{{ lt.portal_url }}" target="_blank" rel="noopener" class="tl_submit">{{ 'MCP_LICENSE.portal'|trans({}, dl) }}</a>
+    </p>
+    <p class="muted">{{ 'MCP_LICENSE.prices'|trans({}, dl) }}</p>
+
+    {% if lt.has_license %}
+        <form method="post" action="{{ action }}">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+            <button type="submit" name="action" value="license_refresh" class="tl_submit">{{ 'MCP_LICENSE.refresh'|trans({}, dl) }}</button>
+        </form>
+    {% endif %}
+
+    {% if lt.can_start_trial %}
+        <h2>{{ 'MCP_LICENSE.trial_headline'|trans({}, dl) }}</h2>
+        <p class="muted">{{ 'MCP_LICENSE.trial_hint'|trans({}, dl) }}</p>
+        <form method="post" action="{{ action }}">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+            <input type="hidden" name="action" value="license_trial">
+            <div class="row">
+                <label for="mcp_license_email">{{ 'MCP_LICENSE.email'|trans({}, dl) }}</label>
+                <div><input type="email" id="mcp_license_email" name="email" class="tl_text" required></div>
+                <div></div>
+                <div>
+                    <label><input type="checkbox" name="accept_terms" value="1" required>
+                        {{ 'MCP_LICENSE.accept_terms'|trans({}, dl)|format(
+                            '<a href="' ~ lt.terms_url|e('html_attr') ~ '" target="_blank" rel="noopener">' ~ 'MCP_LICENSE.terms'|trans({}, dl)|e ~ '</a>',
+                            '<a href="' ~ lt.privacy_url|e('html_attr') ~ '" target="_blank" rel="noopener">' ~ 'MCP_LICENSE.privacy'|trans({}, dl)|e ~ '</a>'
+                        )|raw }}
+                    </label>
+                    <p class="muted">{{ 'MCP_LICENSE.data_sent'|trans({}, dl) }}</p>
+                </div>
+            </div>
+            <button type="submit" class="tl_submit">{{ 'MCP_LICENSE.start_trial'|trans({}, dl) }}</button>
+        </form>
+    {% elseif ev.domain is null and ev.reason != 'no_domain' %}
+        <p class="msg err">{{ 'MCP_LICENSE.reason_no_domain'|trans({}, dl) }}</p>
+    {% endif %}
+
+    <h2>{{ 'MCP_LICENSE.key_headline'|trans({}, dl) }}</h2>
+    <p class="muted">{{ 'MCP_LICENSE.key_hint'|trans({}, dl) }}</p>
+    <form method="post" action="{{ action }}">
+        <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+        <input type="hidden" name="action" value="license_activate">
+        <div class="row">
+            <label for="mcp_license_key">{{ 'MCP_LICENSE.license_key'|trans({}, dl) }}</label>
+            <div><input type="text" id="mcp_license_key" name="license_key" class="tl_text" required placeholder="CMCP-XXXX-XXXX-XXXX-XXXX" autocomplete="off"></div>
+        </div>
+        <button type="submit" class="tl_submit">{{ 'MCP_LICENSE.activate'|trans({}, dl) }}</button>
+    </form>
+{% endif %}

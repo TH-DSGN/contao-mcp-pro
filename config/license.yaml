@@ -1,0 +1,4 @@
+# Contao MCP Pro only: the signed license gate replaces the NullLicenseGate of the core bundle.
+services:
+    ThDsgn\ContaoMcpBundle\License\LicenseGateInterface:
+        alias: ThDsgn\ContaoMcpBundle\License\SignedLicenseGate

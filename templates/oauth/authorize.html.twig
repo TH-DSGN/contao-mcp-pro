@@ -1,0 +1,39 @@
+{% extends '@ContaoMcp/oauth/_layout.html.twig' %}
+
+{% block content %}
+    <h1>{{ 'MSC.mcp_consent_title'|trans({}, 'contao_default') }}</h1>
+    <p>{{ 'MSC.mcp_consent_intro'|trans({}, 'contao_default')|format(client_name, issuer_host) }}</p>
+
+    <dl>
+        <dt>{{ 'MSC.mcp_consent_client'|trans({}, 'contao_default') }}</dt>
+        <dd>{{ client_name }}</dd>
+        {% if client_host %}
+            <dt>{{ 'MSC.mcp_consent_client_host'|trans({}, 'contao_default') }}</dt>
+            <dd>{{ client_host }}</dd>
+        {% else %}
+            <dt>{{ 'MSC.mcp_consent_client_host'|trans({}, 'contao_default') }}</dt>
+            <dd>{{ 'MSC.mcp_consent_registered'|trans({}, 'contao_default') }}</dd>
+        {% endif %}
+        <dt>{{ 'MSC.mcp_consent_redirect'|trans({}, 'contao_default') }}</dt>
+        <dd>{{ redirect_host }}</dd>
+        <dt>{{ 'MSC.mcp_consent_user'|trans({}, 'contao_default') }}</dt>
+        <dd>
+            {{ user_name }} ({{ username }})
+            <button type="submit" form="mcp-switch-user" name="decision" value="switch_user" class="link">{{ 'MSC.mcp_consent_switch_user'|trans({}, 'contao_default') }}</button>
+        </dd>
+    </dl>
+
+    <p class="warn">{{ 'MSC.mcp_consent_warning'|trans({}, 'contao_default') }}</p>
+
+    <form method="post" action="{{ action }}">
+        <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+        <div class="buttons">
+            <button type="submit" name="decision" value="deny">{{ 'MSC.mcp_consent_deny'|trans({}, 'contao_default') }}</button>
+            <button type="submit" name="decision" value="approve" class="primary">{{ 'MSC.mcp_consent_approve'|trans({}, 'contao_default') }}</button>
+        </div>
+    </form>
+
+    <form id="mcp-switch-user" method="post" action="{{ action }}">
+        <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+    </form>
+{% endblock %}

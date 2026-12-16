@@ -1,0 +1,93 @@
+{
+    "name": "th-dsgn/contao-mcp-pro",
+    "description": "Turns a Contao installation into a Model Context Protocol (MCP) server. Commercial edition with license.",
+    "replace": {
+        "th-dsgn/contao-mcp-bundle": "self.version"
+    },
+    "type": "contao-bundle",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "th-dsgn",
+            "homepage": "https://th-dsgn.de"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-sodium": "*",
+        "contao/core-bundle": "5.3.* || ^5.7 || ^6.0",
+        "enshrined/svg-sanitize": "^1.0",
+        "league/oauth2-server": "^9.5",
+        "mcp/sdk": "~0.10.0",
+        "nyholm/psr7": "^1.8",
+        "symfony/cache": "^6.4 || ^7.4 || ^8.0",
+        "symfony/config": "^6.4 || ^7.4 || ^8.0",
+        "symfony/console": "^6.4 || ^7.4 || ^8.0",
+        "symfony/dependency-injection": "^6.4 || ^7.4 || ^8.0",
+        "symfony/filesystem": "^6.4 || ^7.4 || ^8.0",
+        "symfony/http-client": "^6.4 || ^7.4 || ^8.0",
+        "symfony/http-foundation": "^6.4 || ^7.4 || ^8.0",
+        "symfony/http-kernel": "^6.4 || ^7.4 || ^8.0",
+        "symfony/psr-http-message-bridge": "^6.4 || ^7.4 || ^8.0",
+        "symfony/rate-limiter": "^6.4 || ^7.4 || ^8.0",
+        "symfony/routing": "^6.4 || ^7.4 || ^8.0",
+        "symfony/security-core": "^6.4 || ^7.4 || ^8.0",
+        "symfony/security-csrf": "^6.4 || ^7.4 || ^8.0",
+        "symfony/security-http": "^6.4 || ^7.4 || ^8.0",
+        "symfony/twig-bundle": "^6.4 || ^7.4 || ^8.0",
+        "twig/twig": "^3.10.2"
+    },
+    "require-dev": {
+        "contao/easy-coding-standard": "^8.0",
+        "contao/manager-plugin": "^2.3",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^10.5 || ^11.5"
+    },
+    "suggest": {
+        "contao/calendar-bundle": "Calendar and event tools",
+        "contao/news-bundle": "News tools",
+        "contao/faq-bundle": "FAQ tools",
+        "contao/newsletter-bundle": "Newsletter tools",
+        "contao/comments-bundle": "Comment tools",
+        "terminal42/notification_center": "Notification Center tools (2.x)",
+        "terminal42/contao-url-rewrite": "Redirect tools",
+        "terminal42/contao-leads": "Read-only form submission tools",
+        "madeyourday/contao-rocksolid-custom-elements": "RSCE tools",
+        "terminal42/contao-changelanguage": "Language link tools"
+    },
+    "conflict": {
+        "contao/manager-plugin": "<2.3 || >=3.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "ThDsgn\\ContaoMcpBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ThDsgn\\ContaoMcpBundle\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "contao-components/installer": true,
+            "contao/manager-plugin": true,
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "php-http/discovery": false
+        },
+        "sort-packages": true
+    },
+    "extra": {
+        "contao-manager-plugin": "ThDsgn\\ContaoMcpBundle\\ContaoManager\\Plugin"
+    },
+    "scripts": {
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "phpunit": "phpunit",
+        "ecs": "ecs check",
+        "verify": [
+            "@phpstan",
+            "@phpunit",
+            "@ecs"
+        ]
+    }
+}

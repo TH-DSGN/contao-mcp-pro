@@ -1,0 +1,3 @@
+contao_mcp:
+    resource: .
+    type: contao_mcp

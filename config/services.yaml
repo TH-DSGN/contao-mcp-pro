@@ -1,0 +1,117 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            Contao\CoreBundle\Security\User\ContaoUserProvider: '@contao.security.backend_user_provider'
+            Symfony\Component\Security\Core\User\UserCheckerInterface: '@contao.security.user_checker'
+            Psr\Log\LoggerInterface $logger: '@logger'
+            string $environment: '%kernel.environment%'
+            string $projectDir: '%kernel.project_dir%'
+            string $backendRoutePrefix: '%contao.backend.route_prefix%'
+            string $csrfTokenName: '%contao.csrf_token_name%'
+            Contao\CoreBundle\Csrf\ContaoCsrfTokenManager: '@contao.csrf.token_manager'
+            Psr\Cache\CacheItemPoolInterface: '@cache.app'
+            array $bundles: '%kernel.bundles%'
+            string $uploadPath: '%contao.upload_path%'
+            Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader: '@contao.twig.filesystem_loader'
+
+    _instanceof:
+        ThDsgn\ContaoMcpBundle\Command\Smoke\SmokeSectionInterface:
+            tags: ['contao_mcp.smoke_section']
+        ThDsgn\ContaoMcpBundle\Security\DcaAdjusterInterface:
+            tags: ['contao_mcp.dca_adjuster']
+
+    ThDsgn\ContaoMcpBundle\:
+        resource: '../src/'
+        exclude:
+            - '../src/ContaoMcpBundle.php'
+            - '../src/ContaoManager/'
+            - '../src/Backend/McpServerModule.php'
+            - '../src/Auth/ApiToken.php'
+            - '../src/Auth/AuthResult.php'
+            - '../src/Auth/AuthenticationException.php'
+            - '../src/Auth/OAuth/ClientMetadata.php'
+            - '../src/Auth/OAuth/Entity/'
+            - '../src/Auth/OAuth/Psr7Bridge.php'
+            - '../src/Controller/OAuth/Cors.php'
+            - '../src/Security/UrlGuard.php'
+            - '../src/Writer/McpDataContainer.php'
+            - '../src/Writer/FieldError.php'
+            - '../src/Writer/WriteResult.php'
+            - '../src/Usage/Usage.php'
+            - '../src/Tool/Support/ListArguments.php'
+            - '../src/Tool/Entity/EntityDefinition.php'
+            - '../src/Tool/Entity/EntityFilter.php'
+            - '../src/Config/AuthMode.php'
+            - '../src/Config/McpConfig.php'
+            - '../src/License/LicenseStatus.php'
+            - '../src/Server/SdkToolHandler.php'
+            - '../src/Server/Lazy/'
+            - '../src/Tool/ErrorCode.php'
+            - '../src/Tool/ToolContext.php'
+            - '../src/Tool/ToolException.php'
+            - '../src/Tool/ToolOutcome.php'
+            - '../src/Command/Smoke/SmokeFailure.php'
+            - '../src/Command/Smoke/SmokeRunner.php'
+
+    ThDsgn\ContaoMcpBundle\Controller\:
+        resource: '../src/Controller/'
+        exclude: '../src/Controller/OAuth/Cors.php'
+        public: true
+        tags: ['controller.service_arguments']
+
+    ThDsgn\ContaoMcpBundle\Backend\McpServerBackend:
+        public: true
+
+    ThDsgn\ContaoMcpBundle\License\LicenseGateInterface:
+        alias: ThDsgn\ContaoMcpBundle\License\NullLicenseGate
+
+    ThDsgn\ContaoMcpBundle\Routing\McpRouteLoader:
+        tags: ['routing.loader']
+
+    ThDsgn\ContaoMcpBundle\Tool\ToolRegistry:
+        arguments:
+            $tools: !tagged_iterator contao_mcp.tool
+
+    ThDsgn\ContaoMcpBundle\Command\SmokeTestCommand:
+        arguments:
+            $sections: !tagged_iterator contao_mcp.smoke_section
+
+    ThDsgn\ContaoMcpBundle\Tool\Support\RecordPresenter:
+        arguments:
+            $virtualFieldsHandler: '@?contao.data_container.virtual_fields_handler'
+
+    ThDsgn\ContaoMcpBundle\Command\Smoke\SmokeFixtures:
+        shared: false
+
+    ThDsgn\ContaoMcpBundle\Tool\Search\SearchIndexStatusTool:
+        arguments:
+            $defaultIndexerEnabled: '%contao.search.default_indexer.enable%'
+
+    ThDsgn\ContaoMcpBundle\Tool\Page\PagePreviewTool:
+        arguments:
+            $urlGenerator: '@contao.routing.content_url_generator'
+            $httpKernel: '@http_kernel'
+
+    ThDsgn\ContaoMcpBundle\Writer\FileWriter:
+        arguments:
+            $files: '@contao.filesystem.virtual.files'
+            $dbafsManager: '@contao.filesystem.dbafs_manager'
+            $logger: '@monolog.logger.contao.files'
+            $rejectLargeUploads: '%contao.image.reject_large_uploads%'
+
+    ThDsgn\ContaoMcpBundle\Writer\RecordWriter:
+        arguments:
+            $router: '@router'
+            $logger: '@monolog.logger.contao.general'
+            $virtualFieldsHandler: '@?contao.data_container.virtual_fields_handler'
+
+    ThDsgn\ContaoMcpBundle\Tool\Notification\NotificationCenterBridge:
+        arguments:
+            $notificationCenter: '@?Terminal42\NotificationCenterBundle\NotificationCenter'
+            $typeRegistry: '@?Terminal42\NotificationCenterBundle\NotificationType\NotificationTypeRegistry'
+
+    ThDsgn\ContaoMcpBundle\Security\DcaAdjustments:
+        arguments:
+            $adjusters: !tagged_iterator contao_mcp.dca_adjuster

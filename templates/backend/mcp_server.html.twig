@@ -1,0 +1,232 @@
+{% set d = 'contao_mcp_server' %}
+<div id="tl_buttons"></div>
+<div class="tl_formbody_edit contao-mcp">
+    <style>
+        .contao-mcp { padding: 0 18px 18px; }
+        .contao-mcp nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 18px; }
+        .contao-mcp nav a { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--border, #ddd); text-decoration: none; }
+        .contao-mcp nav a.active { background: var(--contao, #f47c00); border-color: var(--contao, #f47c00); color: #fff; }
+        .contao-mcp table { width: 100%; border-collapse: collapse; margin: 8px 0 20px; }
+        .contao-mcp th, .contao-mcp td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, #e5e5e5); vertical-align: top; }
+        .contao-mcp th { font-weight: 600; }
+        .contao-mcp code, .contao-mcp .token { font-family: monospace; word-break: break-all; }
+        .contao-mcp .token { display: block; padding: 10px; margin: 8px 0; background: var(--form-bg, #fffbe6); border: 1px solid #e0a800; user-select: all; }
+        .contao-mcp .msg { padding: 8px 12px; margin: 0 0 12px; border-left: 3px solid; }
+        .contao-mcp .msg.ok { border-color: #589b0e; }
+        .contao-mcp .msg.err { border-color: #c33; }
+        .contao-mcp .muted { color: var(--text-light, #777); }
+        .contao-mcp .row { display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; margin: 10px 0; align-items: start; }
+        .contao-mcp input[type=text], .contao-mcp input[type=url], .contao-mcp input[type=email], .contao-mcp input[type=number], .contao-mcp select { max-width: 460px; width: 100%; }
+        .contao-mcp form.inline { display: inline; }
+        .contao-mcp h2 { margin: 18px 0 6px; font-size: 1.1em; }
+    </style>
+
+    <nav>
+        {% for name, url in tabs %}
+            <a href="{{ url }}" class="{{ name == tab ? 'active' : '' }}">{{ ('MCP.tab_' ~ name)|trans({}, d) }}</a>
+        {% endfor %}
+    </nav>
+
+    {% for message in confirmations %}<p class="msg ok">{{ message }}</p>{% endfor %}
+    {% for message in errors %}<p class="msg err">{{ message }}</p>{% endfor %}
+
+    {% if tab == 'status' %}
+        <h2>{{ 'MCP.endpoint'|trans({}, d) }}</h2>
+        {% if not config.configured %}
+            <p class="msg err">{{ 'MCP.not_configured'|trans({}, d) }}</p>
+        {% endif %}
+        <div class="row">
+            <div>{{ 'MCP.endpoint_url'|trans({}, d) }}</div>
+            <div>{% if endpoint_url %}<code>{{ endpoint_url }}</code>{% else %}<span class="muted">{{ 'MCP.no_backend_url'|trans({}, d) }}</span>{% endif %}</div>
+            <div>{{ 'MCP.auth_mode'|trans({}, d) }}</div>
+            <div>{{ ('MCP.auth_' ~ config.authMode.value)|trans({}, d) }}</div>
+            <div>{{ 'MCP.tools_active'|trans({}, d) }}</div>
+            <div>{{ tool_count }}</div>
+            <div>{{ 'MCP.license'|trans({}, d) }}</div>
+            <div>{{ license.active ? 'MCP.license_active'|trans({}, d) : 'MCP.license_inactive'|trans({}, d) }} <span class="muted">({{ license.state }})</span></div>
+        </div>
+        {% if endpoint_url and oauth_enabled %}
+            <p class="muted">{{ 'MCP.connector_hint'|trans({}, d) }}</p>
+        {% endif %}
+
+        {% if oauth_enabled %}
+            <h2>{{ 'MCP.registration'|trans({}, d) }}</h2>
+            <p class="muted">{{ 'MCP.registration_hint'|trans({}, d) }}</p>
+            <form method="post" action="{{ action }}">
+                <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+                {% if registration_open_until %}
+                    <p>{{ 'MCP.registration_open_until'|trans({}, d)|format(registration_open_until|date('H:i')) }}</p>
+                    <button type="submit" name="action" value="close_registration" class="tl_submit">{{ 'MCP.registration_close'|trans({}, d) }}</button>
+                {% else %}
+                    <button type="submit" name="action" value="open_registration" class="tl_submit">{{ 'MCP.registration_open'|trans({}, d) }}</button>
+                {% endif %}
+            </form>
+
+            <h2>{{ 'MCP.clients'|trans({}, d) }}</h2>
+            {% if clients is empty %}
+                <p class="muted">{{ 'MCP.no_clients'|trans({}, d) }}</p>
+            {% else %}
+                <table>
+                    <tr><th>{{ 'MCP.client_name'|trans({}, d) }}</th><th>{{ 'MCP.client_publisher'|trans({}, d) }}</th><th>{{ 'MCP.created'|trans({}, d) }}</th><th>{{ 'MCP.last_used'|trans({}, d) }}</th><th>{{ 'MCP.active_sessions'|trans({}, d) }}</th><th></th></tr>
+                    {% for client in clients %}
+                        <tr>
+                            <td>{{ client.name }}</td>
+                            <td>{{ client.host ?: 'MCP.registered_client'|trans({}, d) }}</td>
+                            <td>{{ client.created_at|date('d.m.Y H:i') }}</td>
+                            <td>{{ client.last_used_at > 0 ? client.last_used_at|date('d.m.Y H:i') : '–' }}</td>
+                            <td>{{ client.active_tokens }}</td>
+                            <td>
+                                <form method="post" action="{{ action }}" class="inline" onsubmit="return confirm('{{ 'MCP.revoke_client_confirm'|trans({}, d)|e('js') }}')">
+                                    <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+                                    <input type="hidden" name="id" value="{{ client.id }}">
+                                    <button type="submit" name="action" value="revoke_client" class="tl_submit">{{ 'MCP.revoke'|trans({}, d) }}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+            {% if key_created_at %}<p class="muted">{{ 'MCP.keys_created'|trans({}, d)|format(key_created_at|date('d.m.Y H:i')) }}</p>{% endif %}
+        {% endif %}
+    {% endif %}
+
+    {% if tab == 'config' %}
+        <form method="post" action="{{ action }}">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+            <input type="hidden" name="action" value="save_config">
+            <div class="row">
+                <label for="mcp_path">{{ 'MCP.path'|trans({}, d) }}</label>
+                <div><input type="text" id="mcp_path" name="path" value="{{ config.path }}" class="tl_text" required pattern="(/[a-z0-9][a-z0-9._\-]*)+"><p class="muted">{{ 'MCP.path_hint'|trans({}, d) }}</p></div>
+                <label for="mcp_url">{{ 'MCP.backend_url'|trans({}, d) }}</label>
+                <div><input type="url" id="mcp_url" name="backend_url" value="{{ config.backendUrl }}" class="tl_text" placeholder="https://www.example.com"><p class="muted">{{ 'MCP.backend_url_hint'|trans({}, d) }}</p></div>
+                <label for="mcp_mode">{{ 'MCP.auth_mode'|trans({}, d) }}</label>
+                <div>
+                    <select id="mcp_mode" name="auth_mode" class="tl_select">
+                        {% for mode in auth_modes %}<option value="{{ mode }}" {{ mode == config.authMode.value ? 'selected' : '' }}>{{ ('MCP.auth_' ~ mode)|trans({}, d) }}</option>{% endfor %}
+                    </select>
+                    <p class="muted">{{ 'MCP.auth_mode_hint'|trans({}, d) }}</p>
+                </div>
+                <label for="mcp_none_user">{{ 'MCP.none_mode_user'|trans({}, d) }}</label>
+                <div><input type="text" id="mcp_none_user" name="none_mode_user" value="{{ config.noneModeUser }}" class="tl_text"><p class="muted">{{ 'MCP.none_mode_user_hint'|trans({}, d) }}</p></div>
+                <label for="mcp_lazy">{{ 'MCP.lazy_mode'|trans({}, d) }}</label>
+                <div><input type="checkbox" id="mcp_lazy" name="lazy_mode" value="1" {{ config.lazyMode ? 'checked' : '' }}> <span class="muted">{{ 'MCP.lazy_mode_hint'|trans({}, d) }}</span></div>
+                <label for="mcp_mail">{{ 'MCP.test_email'|trans({}, d) }}</label>
+                <div><input type="email" id="mcp_mail" name="test_email" value="{{ config.testEmail }}" class="tl_text"><p class="muted">{{ 'MCP.test_email_hint'|trans({}, d) }}</p></div>
+            </div>
+            <button type="submit" class="tl_submit">{{ 'MCP.save'|trans({}, d) }}</button>
+        </form>
+    {% endif %}
+
+    {% if tab == 'activity' %}
+        <nav>
+            {% for k, url in kind_urls %}
+                <a href="{{ url }}" class="{{ k == kind ? 'active' : '' }}">{{ ('MCP.kind_' ~ (k ?: 'all'))|trans({}, d) }}</a>
+            {% endfor %}
+        </nav>
+        <p class="muted">{{ 'MCP.activity_hint'|trans({}, d)|format(retention_days) }}</p>
+        {% if entries is empty %}
+            <p class="muted">{{ 'MCP.no_activity'|trans({}, d) }}</p>
+        {% else %}
+            <table>
+                <tr><th>{{ 'MCP.time'|trans({}, d) }}</th><th>{{ 'MCP.event'|trans({}, d) }}</th><th>{{ 'MCP.user'|trans({}, d) }}</th><th>{{ 'MCP.client'|trans({}, d) }}</th><th>{{ 'MCP.tool'|trans({}, d) }}</th><th>{{ 'MCP.result'|trans({}, d) }}</th><th>ms</th><th>IP</th></tr>
+                {% for e in entries %}
+                    <tr>
+                        <td>{{ e.tstamp|date('d.m.Y H:i:s') }}</td>
+                        <td>{{ ('MCP.kind_' ~ e.kind)|trans({}, d) }}</td>
+                        <td>{{ e.username ?: '–' }}</td>
+                        <td>{{ e.client ?: e.auth_method ?: '–' }}</td>
+                        <td>{{ e.tool ?: '–' }}</td>
+                        <td>{{ e.result }}</td>
+                        <td>{{ e.kind == 'tool' ? e.duration_ms : '' }}</td>
+                        <td>{{ e.ip }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endif %}
+    {% endif %}
+
+    {% if tab == 'tools' %}
+        <form method="post" action="{{ action }}">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+            <input type="hidden" name="action" value="save_tools">
+            <table>
+                <tr><th>{{ 'MCP.enabled'|trans({}, d) }}</th><th>{{ 'MCP.tool'|trans({}, d) }}</th><th>{{ 'MCP.description'|trans({}, d) }}</th></tr>
+                {% for tool in tools %}
+                    <tr>
+                        <td><input type="checkbox" name="enabled[]" value="{{ tool.name }}" {{ tool.enabled ? 'checked' : '' }} {{ tool.base ? 'disabled' : '' }}></td>
+                        <td><code>{{ tool.name }}</code>{% if tool.base %}<br><span class="muted">{{ 'MCP.base_tool'|trans({}, d) }}</span>{% endif %}</td>
+                        <td>{{ tool.description }}</td>
+                    </tr>
+                {% endfor %}
+            </table>
+            <button type="submit" class="tl_submit">{{ 'MCP.save'|trans({}, d) }}</button>
+        </form>
+    {% endif %}
+
+    {% if tab == 'tokens' %}
+        <p class="muted">{{ 'MCP.tokens_hint'|trans({}, d) }}</p>
+        <div class="row">
+            <label for="mcp_token_user">{{ 'MCP.user'|trans({}, d) }}</label>
+            <div>
+                <select id="mcp_token_user" class="tl_select" onchange="if (this.value) window.location.href = this.value">
+                    <option value="">–</option>
+                    {% for u in users %}<option value="{{ user_urls[u.id] }}" {{ u.id == user_id ? 'selected' : '' }}>{{ u.username }} ({{ u.name }})</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+
+        {% if new_token %}
+            <h2>{{ 'MCP.new_token'|trans({}, d) }}</h2>
+            <p>{{ 'MCP.new_token_hint'|trans({}, d) }}</p>
+            <code class="token">{{ new_token }}</code>
+        {% endif %}
+
+        {% if user_id %}
+            <h2>{{ 'MCP.tokens'|trans({}, d) }}</h2>
+            {% if tokens is empty %}
+                <p class="muted">{{ 'MCP.no_tokens'|trans({}, d) }}</p>
+            {% else %}
+                <table>
+                    <tr><th>{{ 'MCP.token_name'|trans({}, d) }}</th><th>{{ 'MCP.token'|trans({}, d) }}</th><th>{{ 'MCP.created'|trans({}, d) }}</th><th>{{ 'MCP.expires'|trans({}, d) }}</th><th>{{ 'MCP.last_used'|trans({}, d) }}</th><th>{{ 'MCP.status'|trans({}, d) }}</th><th></th></tr>
+                    {% for t in tokens %}
+                        <tr>
+                            <td>{{ t.name }}</td>
+                            <td><code>cmcp_…{{ t.hint }}</code></td>
+                            <td>{{ t.createdAt|date('d.m.Y') }}</td>
+                            <td>{{ t.expiresAt|date('d.m.Y') }}</td>
+                            <td>{{ t.lastUsedAt > 0 ? t.lastUsedAt|date('d.m.Y H:i') : '–' }}</td>
+                            <td>{{ t.revokedAt > 0 ? 'MCP.revoked'|trans({}, d) : (t.expiresAt < now ? 'MCP.expired'|trans({}, d) : 'MCP.active'|trans({}, d)) }}</td>
+                            <td>
+                                {% if t.revokedAt == 0 and t.expiresAt >= now %}
+                                    <form method="post" action="{{ action }}" class="inline" onsubmit="return confirm('{{ 'MCP.revoke_token_confirm'|trans({}, d)|e('js') }}')">
+                                        <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+                                        <input type="hidden" name="id" value="{{ t.id }}">
+                                        <button type="submit" name="action" value="revoke_token" class="tl_submit">{{ 'MCP.revoke'|trans({}, d) }}</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+
+            <h2>{{ 'MCP.create_token'|trans({}, d) }}</h2>
+            <form method="post" action="{{ action }}">
+                <input type="hidden" name="REQUEST_TOKEN" value="{{ request_token }}">
+                <input type="hidden" name="action" value="create_token">
+                <input type="hidden" name="user" value="{{ user_id }}">
+                <div class="row">
+                    <label for="mcp_token_name">{{ 'MCP.token_name'|trans({}, d) }}</label>
+                    <div><input type="text" id="mcp_token_name" name="name" class="tl_text" required maxlength="128" placeholder="Claude Code Laptop"></div>
+                    <label for="mcp_token_days">{{ 'MCP.token_days'|trans({}, d) }}</label>
+                    <div><input type="number" id="mcp_token_days" name="days" class="tl_text" value="90" min="1" max="{{ max_days }}"></div>
+                </div>
+                <button type="submit" class="tl_submit">{{ 'MCP.create_token'|trans({}, d) }}</button>
+            </form>
+        {% endif %}
+    {% endif %}
+
+    {% if tab == 'license' and license_tab %}
+        {% include '@ContaoMcp/backend/_license.html.twig' %}
+    {% endif %}
+</div>
