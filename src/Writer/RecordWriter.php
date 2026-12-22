@@ -532,7 +532,8 @@ class RecordWriter
     {
         $id = (int) $row['id'];
         $dc = new McpDataContainer($table, $id, $row);
-        $palette = $this->schema->paletteFields($table, $this->tentativeRow($table, $row, $values), $dc);
+        $tentative = $this->tentativeRow($table, $row, $values);
+        $palette = $this->schema->paletteFields($table, $tentative, $dc);
 
         $this->checkFields($table, $values, $palette);
 
@@ -554,7 +555,7 @@ class RecordWriter
 
         foreach ($values as $field => $input) {
             try {
-                [$processed[$field], $post] = $this->fields->process($table, $field, $this->schema->field($table, $field) ?? [], $input, $row[$field] ?? null, $dc);
+                [$processed[$field], $post] = $this->fields->process($table, $field, $this->schema->recordField($table, $field, $tentative) ?? [], $input, $row[$field] ?? null, $dc);
 
                 $this->post($request, $field, $post);
             } catch (FieldError $e) {
@@ -572,7 +573,7 @@ class RecordWriter
                     continue;
                 }
 
-                $config = $this->schema->field($table, $field);
+                $config = $this->schema->recordField($table, $field, $tentative);
 
                 if (null === $config || !isset($config['inputType']) || $this->schema->isHidden($table, $field)) {
                     continue;
@@ -615,7 +616,7 @@ class RecordWriter
         $submit = [];
 
         foreach ([...$processed, ...$implicit] as $field => $value) {
-            $config = $this->schema->field($table, $field) ?? [];
+            $config = $this->schema->recordField($table, $field, $tentative) ?? [];
             $dc->setField($field, $row[$field] ?? null);
 
             try {

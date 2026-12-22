@@ -81,6 +81,34 @@ final class RsceConfig
         return array_values(array_unique($names));
     }
 
+    /**
+     * Changes an element type makes to its "standardField" fields (e.g. an optional
+     * file), merged into the tl_content field by RSCE's back end form.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function standardFieldOverrides(array $config): array
+    {
+        $overrides = [];
+
+        foreach (\is_array($config['fields'] ?? null) ? $config['fields'] : [] as $name => $field) {
+            if (!\is_string($name) || !\is_array($field) || 'standardField' !== ($field['inputType'] ?? null)) {
+                continue;
+            }
+
+            // The input type stays the one of tl_content, labels only matter in the form
+            unset($field['inputType'], $field['label']);
+
+            if ([] !== $field) {
+                $overrides[$name] = $field;
+            }
+        }
+
+        return $overrides;
+    }
+
     public static function label(mixed $label, string $fallback = ''): string
     {
         if (\is_array($label)) {

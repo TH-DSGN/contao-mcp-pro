@@ -7,6 +7,7 @@ namespace ThDsgn\ContaoMcpBundle\Tool\Rsce;
 use Contao\DataContainer;
 use Symfony\Component\HttpFoundation\RequestStack;
 use ThDsgn\ContaoMcpBundle\Security\DcaAdjusterInterface;
+use ThDsgn\ContaoMcpBundle\Tool\Support\DcaSchema;
 use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
 
 /**
@@ -17,7 +18,9 @@ use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
  * - every RSCE content type gets a palette with its standard fields and rsce_data,
  * - rsce_data takes the whole data as an object, checked against the type
  *   configuration by RsceDataNormalizer instead of RSCE's save callback (which
- *   would store the empty data of the virtual fields).
+ *   would store the empty data of the virtual fields),
+ * - changes of a type to its standard fields (e.g. "mandatory") apply to records
+ *   of this type only.
  */
 final class RsceDcaAdjuster implements DcaAdjusterInterface
 {
@@ -52,6 +55,7 @@ final class RsceDcaAdjuster implements DcaAdjusterInterface
 
         foreach (array_keys($this->config->contentTypes()) as $type) {
             $GLOBALS['TL_DCA']['tl_content']['palettes'][$type] ??= $this->palette($type);
+            $GLOBALS['TL_DCA']['tl_content'][DcaSchema::OVERRIDES][$type] ??= RsceConfig::standardFieldOverrides($this->config->config($type) ?? []);
         }
     }
 

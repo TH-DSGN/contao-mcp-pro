@@ -6,6 +6,17 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-22
+
+### Fixed
+
+- RockSolid Custom Elements: settings a type makes for its `standardField`
+  fields (e.g. an optional video file) are respected. Such elements could not
+  be created without the file before.
+- RockSolid Custom Elements: numeric options (e.g. `"0"` or a number of
+  columns) of select, radio and checkbox fields are accepted; `isAssociative`
+  is respected, and `rsce_type_get` always lists the option values.
+
 ## [1.0.2] - 2026-12-22
 
 ### Fixed

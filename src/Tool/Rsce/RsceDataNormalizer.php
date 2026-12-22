@@ -118,7 +118,8 @@ final class RsceDataNormalizer
             }
 
             if ([] !== ($options = $this->options($config))) {
-                $field['options'] = $options;
+                // Keys 0, 1, 2 … would become a JSON list without the values
+                $field['options'] = array_is_list($options) ? (object) $options : $options;
             }
 
             if ('list' === $config['inputType']) {
@@ -282,7 +283,8 @@ final class RsceDataNormalizer
      */
     private function choice(array $config, mixed $value, bool $multiple, string $path, array &$errors): array|string
     {
-        $allowed = array_keys($this->options($config));
+        // PHP turns numeric keys into integers, e.g. "0" into 0
+        $allowed = array_map(strval(...), array_keys($this->options($config)));
         $values = \is_array($value) ? array_values($value) : [$value];
 
         if (!$multiple && \count($values) > 1) {
@@ -361,7 +363,7 @@ final class RsceDataNormalizer
     /**
      * @param array<string, mixed> $config
      *
-     * @return array<string, string> value => label
+     * @return array<int|string, string> value => label
      */
     private function options(array $config): array
     {
@@ -372,7 +374,7 @@ final class RsceDataNormalizer
         }
 
         $reference = \is_array($config['reference'] ?? null) ? $config['reference'] : [];
-        $isList = array_is_list($options);
+        $isList = array_is_list($options) && !($config['eval']['isAssociative'] ?? false);
         $result = [];
 
         foreach ($options as $key => $label) {

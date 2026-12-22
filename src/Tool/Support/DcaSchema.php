@@ -16,6 +16,11 @@ use ThDsgn\ContaoMcpBundle\Writer\McpDataContainer;
 class DcaSchema
 {
     /**
+     * DCA key for field changes of single record types: type => field => configuration.
+     */
+    public const OVERRIDES = 'mcp_type_overrides';
+
+    /**
      * Input types whose values are written by editors or visitors and must be treated
      * as untrusted text (prompt injection).
      */
@@ -44,6 +49,33 @@ class DcaSchema
     public function field(string $table, string $name): array|null
     {
         return $this->fields($table)[$name] ?? null;
+    }
+
+    /**
+     * The field configuration for one record. Extensions may change a field for
+     * single record types (e.g. a custom element that makes a file optional); DCA
+     * adjusters store these changes under OVERRIDES, as the DCA itself is shared by
+     * all types.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>|null
+     */
+    public function recordField(string $table, string $name, array $row): array|null
+    {
+        $config = $this->field($table, $name);
+        $type = $row['type'] ?? null;
+        $override = \is_string($type) ? ($GLOBALS['TL_DCA'][$table][self::OVERRIDES][$type][$name] ?? null) : null;
+
+        if (null === $config || !\is_array($override)) {
+            return $config;
+        }
+
+        if (\is_array($config['eval'] ?? null) && \is_array($override['eval'] ?? null)) {
+            $override['eval'] = [...$config['eval'], ...$override['eval']];
+        }
+
+        return [...$config, ...$override];
     }
 
     /**

@@ -65,20 +65,23 @@ final class RsceSmokeSection implements SmokeSectionInterface
 
             $type = $runner->call('rsce_type_get', ['type' => self::TYPE]);
 
-            $runner->assert(!$type->isError && ['title', 'text', 'variant', 'page', 'items'] === array_column($type->data['fields'] ?? [], 'name') && ['light', 'dark'] === array_keys($type->data['fields'][2]['options'] ?? []), 'rsce_type_get describes the fields and options');
-            $runner->assert(['headline', 'caption'] === ($type->data['standard_fields'] ?? null), 'rsce_type_get lists the fields of the element itself, including "standardField" fields');
+            $runner->assert(!$type->isError && ['title', 'text', 'variant', 'theme', 'page', 'items'] === array_column($type->data['fields'] ?? [], 'name') && ['light', 'dark'] === array_keys($type->data['fields'][2]['options'] ?? []), 'rsce_type_get describes the fields and options');
+            $runner->assert(['headline', 'caption', 'playerSRC'] === ($type->data['standard_fields'] ?? null), 'rsce_type_get lists the fields of the element itself, including "standardField" fields');
             $runner->assert('not_found' === $this->error($runner->call('rsce_type_get', ['type' => 'rsce_does_not_exist'])), 'rsce_type_get of an unknown type returns not_found');
 
             $empty = $runner->call('content_create', ['parent_id' => $article, 'fields' => ['type' => self::TYPE]]);
             $emptyId = (int) ($empty->data['id'] ?? 0);
-            $runner->assert(!$empty->isError && ['items' => []] === $this->data($emptyId), 'content_create without data creates an empty element');
 
-            $data = ['title' => 'Hello', 'text' => '<p>Text</p><script>alert(1)</script>', 'variant' => 'dark', 'page' => $page, 'items' => [['text' => 'One', 'highlight' => true], ['text' => 'Two']]];
+            $runner->assert(!$empty->isError && ['items' => []] === $this->data($emptyId), 'content_create without data creates an empty element');
+            $runner->assert('validation_failed' === $this->error($runner->call('content_create', ['parent_id' => $article, 'fields' => ['type' => 'player'], 'dry_run' => true])), 'an optional file of a custom element stays mandatory for other element types');
+
+            $data = ['title' => 'Hello', 'text' => '<p>Text</p><script>alert(1)</script>', 'variant' => 'dark', 'theme' => 0, 'page' => $page, 'items' => [['text' => 'One', 'highlight' => true], ['text' => 'Two']]];
             $created = $runner->call('content_create', ['parent_id' => $article, 'fields' => ['type' => self::TYPE, 'headline' => 'Smoke', 'rsce_data' => $data]]);
             $id = (int) ($created->data['id'] ?? 0);
             $stored = $this->data($id);
 
             $runner->assert(!$created->isError && 'Hello' === ($stored['title'] ?? null) && (string) $page === ($stored['page'] ?? null) && [['text' => 'One', 'highlight' => '1'], ['text' => 'Two']] === ($stored['items'] ?? null), 'content_create stores the data like the back end');
+            $runner->assert('0' === ($stored['theme'] ?? null), 'content_create accepts the option "0"');
             $runner->assert(!str_contains((string) ($stored['text'] ?? ''), '<script'), 'content_create sanitizes HTML in the data');
 
             $caption = $runner->call('content_update', ['id' => $id, 'fields' => ['caption' => 'Smoke caption']]);
