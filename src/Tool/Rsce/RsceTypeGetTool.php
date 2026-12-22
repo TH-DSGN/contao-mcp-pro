@@ -78,7 +78,7 @@ final class RsceTypeGetTool implements ToolInterface
             'type' => $type,
             'label' => $types[$type],
             'description' => \is_array($config['label'] ?? null) && \is_string($config['label'][1] ?? null) ? $config['label'][1] : '',
-            'standard_fields' => array_values(array_filter((array) ($config['standardFields'] ?? []), \is_string(...))),
+            'standard_fields' => RsceConfig::standardFields($config),
             'fields' => $this->normalizer->describe(\is_array($config['fields'] ?? null) ? $config['fields'] : []),
             '_untrusted_fields' => ['label', 'description', 'fields'],
         ];

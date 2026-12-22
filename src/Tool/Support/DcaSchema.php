@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace ThDsgn\ContaoMcpBundle\Tool\Support;
 
+use Contao\DataContainer;
+use Contao\System;
+use ThDsgn\ContaoMcpBundle\Writer\McpDataContainer;
+
 /**
  * Read access to the loaded DCA of a table: field configuration, palettes
  * and which fields carry editorial text. The DCA must have been loaded
@@ -107,14 +111,16 @@ class DcaSchema
     }
 
     /**
-     * Resolves the palette like Contao's PaletteBuilder::getPalette(): the selector values
-     * are combined to find the palette name, active selectors include their subpalettes.
+     * Resolves the palette like Contao's PaletteBuilder::getPalette(): the selector
+     * values are combined to find the palette name, active selectors include their
+     * subpalettes, then the onpalette callbacks adjust it (e.g. the section headline
+     * of elements in an accordion).
      *
      * @param array<string, mixed> $row
      *
      * @return list<string>
      */
-    public function paletteFields(string $table, array $row): array
+    public function paletteFields(string $table, array $row, DataContainer|null $dc = null): array
     {
         $palettes = $GLOBALS['TL_DCA'][$table]['palettes'] ?? [];
         $allSubpalettes = $GLOBALS['TL_DCA'][$table]['subpalettes'] ?? [];
@@ -183,7 +189,68 @@ class DcaSchema
             }
         }
 
-        return array_values(array_unique(self::split($palette)));
+        $fields = array_values(array_unique(self::split($palette)));
+
+        return $this->applyPaletteCallbacks($table, $row, $palette, $fields, $dc);
+    }
+
+    /**
+     * Runs the onpalette callbacks of the table like the back end form does. Fields a
+     * callback adds are only kept if they have a database column: fields without one
+     * only exist in the back end form (e.g. the permission widget of root records)
+     * and must not become writable. If a callback fails, the static palette is used.
+     *
+     * @param array<string, mixed> $row
+     * @param list<string>         $fields
+     *
+     * @return list<string>
+     */
+    private function applyPaletteCallbacks(string $table, array $row, string $palette, array $fields, DataContainer|null $dc): array
+    {
+        $callbacks = $GLOBALS['TL_DCA'][$table]['config']['onpalette_callback'] ?? null;
+
+        if (!\is_array($callbacks) || [] === $callbacks) {
+            return $fields;
+        }
+
+        $id = (int) ($row['id'] ?? 0);
+
+        // Callbacks read the record from the database, a record that is not saved yet
+        // has no palette changes
+        if (null === $dc) {
+            if ($id < 1) {
+                return $fields;
+            }
+
+            $dc = new McpDataContainer($table, $id, $row);
+        }
+
+        if ($id > 0) {
+            DataContainer::clearCurrentRecordCache($id, $table);
+        }
+
+        try {
+            foreach ($callbacks as $callback) {
+                if (\is_array($callback)) {
+                    $palette = System::importStatic($callback[0])->{$callback[1]}($palette, $dc);
+                } elseif (\is_callable($callback)) {
+                    $palette = $callback($palette, $dc);
+                }
+
+                if (!\is_string($palette)) {
+                    return $fields;
+                }
+            }
+        } catch (\Throwable) {
+            return $fields;
+        }
+
+        $config = $this->fields($table);
+
+        return array_values(array_filter(
+            array_unique(self::split($palette)),
+            static fn (string $name): bool => \in_array($name, $fields, true) || isset($config[$name]['sql']),
+        ));
     }
 
     /**

@@ -171,6 +171,32 @@ final class WriteToolsSmokeSection implements SmokeSectionInterface
         $deleted = $runner->call('content_delete', ['id' => $group]);
         $runner->assert(!$deleted->isError && [$group, $text] === ($deleted->data['deleted']['tl_content'] ?? null) && null !== ($deleted->data['undo_id'] ?? null), 'content_delete removes nested elements into the undo list');
 
+        // Elements in an accordion get the section headline (onpalette callback of the core)
+        $accordionTree = [
+            'parent_id' => $article,
+            'elements' => [[
+                'fields' => ['type' => 'accordion'],
+                'children' => [['fields' => ['type' => 'text', 'sectionHeadline' => ['value' => 'What does it cost?', 'unit' => 'h3'], 'text' => '<p>990 EUR</p>']]],
+            ]],
+        ];
+
+        $countBefore = $this->count('tl_content');
+        $accordionDry = $runner->call('content_create_tree', [...$accordionTree, 'dry_run' => true]);
+
+        $runner->assert(!$accordionDry->isError && $countBefore === $this->count('tl_content'), 'content_create_tree (dry_run) accepts the section headline of a new accordion');
+
+        $accordion = $runner->call('content_create_tree', $accordionTree);
+
+        $section = (int) ($accordion->data['elements'][0]['children'][0]['id'] ?? 0);
+        $sectionGet = $runner->call('content_get', ['id' => $section]);
+
+        $runner->assert(!$accordion->isError && 'What does it cost?' === ($sectionGet->data['sectionHeadline']['value'] ?? null), 'content_create_tree sets the section headline of elements in an accordion');
+
+        $sectionUpdated = $runner->call('content_update', ['id' => $section, 'fields' => ['sectionHeadline' => ['value' => 'Prices', 'unit' => 'h3']]]);
+
+        $runner->assert(!$sectionUpdated->isError && str_contains((string) $this->value('tl_content', $section, 'sectionHeadline'), 'Prices'), 'content_update changes the section headline');
+        $runner->assert('field_not_allowed' === $this->error($runner->call('content_update', ['id' => $headline, 'fields' => ['sectionHeadline' => ['value' => 'x', 'unit' => 'h3']]])), 'content_update outside an accordion rejects the section headline');
+
         $articleDeleted = $runner->call('article_delete', ['id' => $article]);
         $runner->assert(!$articleDeleted->isError && false === $this->value('tl_content', $headline, 'id'), 'article_delete removes the article with its elements');
     }

@@ -136,7 +136,9 @@ class FileWriter
         }
 
         if (!$dryRun) {
-            $this->files->createDirectory($this->location($path));
+            // Flysystem creates private folders (0700) by default, which a web server
+            // running as another user cannot read. The back end creates them with 0755.
+            $this->files->createDirectory($this->location($path), ['visibility' => 'public']);
 
             $this->log(\sprintf('Folder "%s" has been created', $path), $context);
         }

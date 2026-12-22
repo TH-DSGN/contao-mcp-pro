@@ -49,6 +49,7 @@ final class FileWriteSmokeSection implements SmokeSectionInterface
             $folder = $runner->call('folder_create', ['name' => 'mcp-write-'.$f->suffix]);
 
             $runner->assert(!$folder->isError && $base === ($folder->data['path'] ?? null) && isset($folder->data['uuid']), 'folder_create creates a folder with UUID');
+            $runner->assert($this->hasDefaultMode(Path::join($this->projectDir, $base), 0o755), 'folder_create creates a folder the web server can read');
             $runner->call('folder_create', ['parent' => $base, 'name' => 'mounted']);
             $runner->call('folder_create', ['parent' => $base, 'name' => 'foreign']);
 
@@ -78,6 +79,7 @@ final class FileWriteSmokeSection implements SmokeSectionInterface
         $uuid = $upload->data['uuid'] ?? null;
 
         $runner->assert(!$upload->isError && \is_string($uuid) && is_file(Path::join($this->projectDir, $base, 'photo.png')), 'file_upload stores the file in the DBAFS');
+        $runner->assert($this->hasDefaultMode(Path::join($this->projectDir, $base, 'photo.png'), 0o666), 'file_upload stores a file the web server can read');
 
         $runner->assert('conflict' === $this->error($runner->call('file_upload', ['folder' => $base, 'name' => 'photo.png', 'content_base64' => base64_encode($png)])), 'file_upload does not overwrite without "overwrite"');
 
@@ -174,6 +176,17 @@ final class FileWriteSmokeSection implements SmokeSectionInterface
                 $runner->assert('permission_denied' === $this->error($noFilesRunner->call('file_upload', ['folder' => $base.'/mounted', 'name' => 'x.png', 'content_base64' => $png])), 'file_upload without the files module is denied');
             },
         );
+    }
+
+    /**
+     * Whether a path has the given permissions, reduced by the umask of the process.
+     */
+    private function hasDefaultMode(string $path, int $mode): bool
+    {
+        $expected = $mode & ~umask();
+        $actual = fileperms($path) & 0o777;
+
+        return $expected === $actual;
     }
 
     private function png(int $width, int $height): string

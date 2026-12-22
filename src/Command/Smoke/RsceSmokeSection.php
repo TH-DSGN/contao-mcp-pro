@@ -66,6 +66,7 @@ final class RsceSmokeSection implements SmokeSectionInterface
             $type = $runner->call('rsce_type_get', ['type' => self::TYPE]);
 
             $runner->assert(!$type->isError && ['title', 'text', 'variant', 'page', 'items'] === array_column($type->data['fields'] ?? [], 'name') && ['light', 'dark'] === array_keys($type->data['fields'][2]['options'] ?? []), 'rsce_type_get describes the fields and options');
+            $runner->assert(['headline', 'caption'] === ($type->data['standard_fields'] ?? null), 'rsce_type_get lists the fields of the element itself, including "standardField" fields');
             $runner->assert('not_found' === $this->error($runner->call('rsce_type_get', ['type' => 'rsce_does_not_exist'])), 'rsce_type_get of an unknown type returns not_found');
 
             $empty = $runner->call('content_create', ['parent_id' => $article, 'fields' => ['type' => self::TYPE]]);
@@ -80,7 +81,11 @@ final class RsceSmokeSection implements SmokeSectionInterface
             $runner->assert(!$created->isError && 'Hello' === ($stored['title'] ?? null) && (string) $page === ($stored['page'] ?? null) && [['text' => 'One', 'highlight' => '1'], ['text' => 'Two']] === ($stored['items'] ?? null), 'content_create stores the data like the back end');
             $runner->assert(!str_contains((string) ($stored['text'] ?? ''), '<script'), 'content_create sanitizes HTML in the data');
 
+            $caption = $runner->call('content_update', ['id' => $id, 'fields' => ['caption' => 'Smoke caption']]);
             $get = $runner->call('content_get', ['id' => $id]);
+
+            $runner->assert(!$caption->isError && 'Smoke caption' === ($get->data['caption'] ?? null), 'a "standardField" field is written and read like an element field');
+            $runner->assert(str_contains((string) ($this->error($runner->call('content_update', ['id' => $id, 'fields' => ['rsce_data' => $data + ['caption' => 'x']], 'dry_run' => true])) ?? ''), 'validation_failed'), 'a "standardField" field inside rsce_data is rejected');
 
             $runner->assert(!$get->isError && 'Hello' === ($get->data['rsce_data']['title'] ?? null) && \in_array('rsce_data', $get->data['_untrusted_fields'] ?? [], true), 'content_get returns the data as an object, marked as untrusted');
 

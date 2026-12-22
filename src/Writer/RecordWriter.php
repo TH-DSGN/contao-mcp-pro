@@ -532,7 +532,7 @@ class RecordWriter
     {
         $id = (int) $row['id'];
         $dc = new McpDataContainer($table, $id, $row);
-        $palette = $this->schema->paletteFields($table, $this->tentativeRow($table, $row, $values));
+        $palette = $this->schema->paletteFields($table, $this->tentativeRow($table, $row, $values), $dc);
 
         $this->checkFields($table, $values, $palette);
 
@@ -690,6 +690,10 @@ class RecordWriter
 
         $this->connection->update($table, $this->quoteKeys($this->combineVirtual($table, $submit, $row)), ['id' => $id], $this->types($table, $submit));
 
+        // Callbacks of later records in the same call (also in a dry run) must see the
+        // new values, e.g. the type of a new accordion for the palette of its elements
+        DataContainer::clearCurrentRecordCache($id, $table);
+
         $after = $this->fetch($table, $id);
         $changes = [];
 
@@ -711,8 +715,6 @@ class RecordWriter
         if ($dryRun) {
             return $changes;
         }
-
-        DataContainer::clearCurrentRecordCache($id, $table);
 
         $dc->setRecordValue('tstamp', $submit['tstamp']);
 
@@ -1066,7 +1068,7 @@ class RecordWriter
             $tagManager = $container->get($container->has('contao.cache.tag_manager') ? 'contao.cache.tag_manager' : 'fos_http_cache.cache_manager');
 
             if (method_exists($tagManager, 'invalidateTags')) {
-                $tagManager->invalidateTags(['contao.db.'.$table, 'contao.db.'.$table.'.'.$dc->id]);
+                $tagManager->invalidateTags(['contao.db.'.$table, 'contao.db.'.$table.'.'.$dc->recordId()]);
             }
 
             return;

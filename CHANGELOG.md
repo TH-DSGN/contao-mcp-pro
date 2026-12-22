@@ -6,6 +6,24 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-22
+
+### Fixed
+
+- `folder_create` creates folders with the permissions of the back end (0755).
+  They were private (0700), so a web server running as another user answered
+  requests for files in them with 403. Folders created before this fix keep
+  their permissions; correct them once with `chmod 755`.
+- Palettes now run the `onpalette` callbacks like the back end form, so
+  elements inside an accordion can read and write their section headline
+  (`sectionHeadline`). Fields a callback adds without a database column (e.g.
+  the permission widget of root records) stay unavailable.
+- RockSolid Custom Elements: fields with the input type `standardField`
+  (e.g. `text`, `addImage`, `caption`, `playerSRC`) can now be read and
+  written as element fields; `rsce_type_get` lists them under
+  `standard_fields`, and passing them inside `rsce_data` is rejected with a
+  hint.
+
 ## [1.0.1] - 2026-12-16
 
 ### Changed (Contao MCP Pro)

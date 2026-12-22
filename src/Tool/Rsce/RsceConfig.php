@@ -59,6 +59,28 @@ final class RsceConfig
         return \is_array($config) ? $config : null;
     }
 
+    /**
+     * Columns of tl_content that an element type uses directly: the "standardFields" of the
+     * configuration and the fields with the input type "standardField" (RSCE then shows the
+     * tl_content field itself, and the value is not part of rsce_data).
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return list<string>
+     */
+    public static function standardFields(array $config): array
+    {
+        $names = array_filter((array) ($config['standardFields'] ?? []), \is_string(...));
+
+        foreach (\is_array($config['fields'] ?? null) ? $config['fields'] : [] as $name => $field) {
+            if (\is_string($name) && \is_array($field) && 'standardField' === ($field['inputType'] ?? null)) {
+                $names[] = $name;
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
     public static function label(mixed $label, string $fallback = ''): string
     {
         if (\is_array($label)) {

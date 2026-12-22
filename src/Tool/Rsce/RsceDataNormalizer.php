@@ -24,7 +24,12 @@ final class RsceDataNormalizer
     /**
      * Input types that only structure the back end form and hold no data.
      */
-    private const LAYOUT_TYPES = ['group', 'rsce_group_start', 'rsce_list_start', 'rsce_list_stop', 'rsce_list_item_start', 'rsce_list_item_stop', 'explanation'];
+    private const LAYOUT_TYPES = ['group', 'rsce_group_start', 'rsce_list_start', 'rsce_list_stop', 'rsce_list_item_start', 'rsce_list_item_stop', 'explanation', self::STANDARD_FIELD];
+
+    /**
+     * Input type of fields that are tl_content columns, not part of rsce_data.
+     */
+    private const STANDARD_FIELD = 'standardField';
 
     /**
      * @param array<string, mixed> $fields field configuration of the type
@@ -142,7 +147,9 @@ final class RsceDataNormalizer
         foreach (array_keys($data) as $key) {
             $config = $fields[$key] ?? null;
 
-            if (!\is_string($key) || !\is_array($config) || !isset($config['inputType']) || \in_array($config['inputType'], self::LAYOUT_TYPES, true)) {
+            if (\is_string($key) && '' === $path && \is_array($config) && self::STANDARD_FIELD === ($config['inputType'] ?? null)) {
+                $errors[] = \sprintf('%s: is a field of the element itself (standard_fields of rsce_type_get), pass it next to rsce_data instead of inside it.', $key);
+            } elseif (!\is_string($key) || !\is_array($config) || !isset($config['inputType']) || \in_array($config['inputType'], self::LAYOUT_TYPES, true)) {
                 $errors[] = \sprintf('%s: unknown field (see rsce_type_get).', $path.$key);
             }
         }

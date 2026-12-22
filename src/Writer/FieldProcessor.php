@@ -97,7 +97,7 @@ class FieldProcessor
         $dc->setField($field, $currentValue);
 
         $widget = new $class($class::getAttributesFromDca($config, $field, StringUtil::deserialize($currentValue), $field, $table, $dc));
-        $widget->currentRecord = (int) $dc->id;
+        $widget->currentRecord = $dc->recordId();
 
         if (!$widget->submitInput()) {
             throw new FieldError('This field is read-only.', true);

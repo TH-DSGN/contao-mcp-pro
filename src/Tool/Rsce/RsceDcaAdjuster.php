@@ -57,7 +57,7 @@ final class RsceDcaAdjuster implements DcaAdjusterInterface
 
     private function palette(string $type): string
     {
-        $standard = (array) ($this->config->config($type)['standardFields'] ?? []);
+        $standard = RsceConfig::standardFields($this->config->config($type) ?? []);
         $fields = isset($GLOBALS['TL_DCA']['tl_content']['fields']['title']) ? 'title,type' : 'type';
 
         if (\in_array('headline', $standard, true)) {
@@ -72,7 +72,41 @@ final class RsceDcaAdjuster implements DcaAdjusterInterface
             }
         }
 
+        // Other tl_content columns used as "standardField" (e.g. addImage, caption, playerSRC)
+        $covered = array_merge(array_keys(self::STANDARD_FIELDS), ['addImage'], $this->subpaletteFields('addImage', $standard));
+
+        $other = array_values(array_filter(
+            $standard,
+            static fn (string $name): bool => !\in_array($name, $covered, true) && isset($GLOBALS['TL_DCA']['tl_content']['fields'][$name]),
+        ));
+
+        if (\in_array('addImage', $standard, true) && !\in_array('image', $standard, true)) {
+            $palette .= ';'.self::STANDARD_FIELDS['image'];
+        }
+
+        if ([] !== $other) {
+            $palette .= ';{rsce_standard_legend},'.implode(',', $other);
+        }
+
         return $palette.';{rsce_legend},rsce_data;{template_legend:hide},customTpl;{protected_legend:hide},protected;{expert_legend:hide},guests,cssID;{invisible_legend:hide},invisible,start,stop';
+    }
+
+    /**
+     * Fields of a subpalette, if its selector is one of the standard fields.
+     *
+     * @param list<string> $standard
+     *
+     * @return list<string>
+     */
+    private function subpaletteFields(string $selector, array $standard): array
+    {
+        if (!\in_array($selector, $standard, true)) {
+            return [];
+        }
+
+        $subpalette = $GLOBALS['TL_DCA']['tl_content']['subpalettes'][$selector] ?? '';
+
+        return \is_string($subpalette) ? array_values(array_filter(array_map(trim(...), explode(',', $subpalette)))) : [];
     }
 
     private function save(mixed $value, DataContainer $dc): string
