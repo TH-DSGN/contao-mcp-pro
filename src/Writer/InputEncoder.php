@@ -24,6 +24,11 @@ class InputEncoder
             return $value;
         }
 
+        // The widget reads the unchanged request value (e.g. an expression)
+        if ($widget->__get('useRawRequestData')) {
+            return $value;
+        }
+
         // decodeEntities only exists in Contao 5
         return $this->encodeValue($value, (bool) $widget->allowHtml, (bool) $widget->preserveTags, $this->usesLegacyEncoding() && (bool) $widget->__get('decodeEntities'));
     }

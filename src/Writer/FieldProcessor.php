@@ -10,6 +10,8 @@ use Contao\StringUtil;
 use Contao\Validator;
 use Contao\Widget;
 use Doctrine\DBAL\Connection;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
 
 /**
@@ -20,10 +22,21 @@ use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
  */
 class FieldProcessor
 {
+    /**
+     * Widgets made of rows of other widgets => widget property with the row fields.
+     */
+    private const ROW_WIDGETS = ['rowWizard' => 'fields', 'multiColumnWizard' => 'columnFields'];
+
+    /**
+     * Widgets that take a comma-separated list of record IDs.
+     */
+    private const PICKERS = ['picker', 'nodePicker'];
+
     public function __construct(
         private readonly Connection $connection,
         private readonly PermissionGuard $guard,
         private readonly InputEncoder $encoder,
+        private readonly RequestStack $requestStack,
     ) {
     }
 
@@ -40,17 +53,32 @@ class FieldProcessor
     public function process(string $table, string $field, array $config, mixed $input, mixed $currentValue, McpDataContainer $dc): mixed
     {
         $widget = $this->widget($table, $field, $config, $currentValue, $dc);
-        $raw = $this->toPost($config, $input, $currentValue);
-        $post = $this->encoder->encode($widget, $raw);
+        $rowProperty = self::ROW_WIDGETS[$config['inputType'] ?? ''] ?? null;
 
-        $widget->setInputCallback(static fn (): mixed => $post);
-        $widget->validate();
+        if (null !== $rowProperty) {
+            $rowFields = self::property($widget, $rowProperty);
+            $raw = $this->rowsToPost($config, \is_array($rowFields) ? $rowFields : [], $input, $currentValue);
+
+            $this->validateRows($widget, $field, $raw);
+        } else {
+            $raw = $this->toPost($config, $input, $currentValue);
+            $post = $this->encoder->encode($widget, $raw);
+
+            $widget->setInputCallback(static fn (): mixed => $post);
+            $widget->validate();
+        }
 
         if ($widget->hasErrors()) {
-            throw new FieldError(self::plain($widget->getErrorsAsString(' ')));
+            throw new FieldError(self::plain($widget->getErrorsAsString(' ')).(null === $rowProperty ? '' : ' At least one row has an invalid or missing value.'));
         }
 
         $value = $widget->value;
+
+        // Never replace rows with empty ones: unknown widgets may read their rows from
+        // somewhere else than the submitted value
+        if (\is_array($raw) && [] !== array_filter($raw, \is_array(...)) && self::hasContent($raw) && !self::hasContent($value)) {
+            throw new FieldError('The form widget of this field did not accept the rows, nothing was saved. Edit this field in the back end.');
+        }
 
         if (\is_array($value)) {
             ksort($value);
@@ -139,11 +167,18 @@ class FieldProcessor
         }
 
         if ('fileTree' === $inputType) {
-            return implode(',', array_map($this->fileUuid(...), \is_array($input) ? array_values($input) : [$input]));
+            // A file as returned by the read tools: {uuid, path}
+            $files = \is_array($input) && !isset($input['uuid']) ? array_values($input) : [$input];
+
+            return [''] === $files ? '' : implode(',', array_map($this->fileUuid(...), $files));
         }
 
         if ('pageTree' === $inputType) {
             $ids = \is_array($input) ? array_values($input) : [$input];
+
+            if ([''] === $ids) {
+                return '';
+            }
 
             foreach ($ids as $id) {
                 if (!\is_int($id) && !(\is_string($id) && ctype_digit($id))) {
@@ -152,6 +187,21 @@ class FieldProcessor
             }
 
             return implode(',', $ids);
+        }
+
+        if (\in_array($inputType, self::PICKERS, true)) {
+            return $this->pickerIds($input, $multiple);
+        }
+
+        // codefog/tags-bundle: comma-separated tag IDs or names of new tags
+        if ('cfgTags' === $inputType && \is_array($input)) {
+            foreach ($input as $tag) {
+                if (!\is_scalar($tag) || str_contains((string) $tag, ',')) {
+                    throw new FieldError('Expects a list of tag IDs or new tag names without commas.');
+                }
+            }
+
+            return implode(',', $input);
         }
 
         if ('inputUnit' === $inputType && !\is_array($input)) {
@@ -166,6 +216,156 @@ class FieldProcessor
         }
 
         return $this->scalar($input);
+    }
+
+    /**
+     * Maps a list of rows to the request value of a row widget. The widgets of the
+     * row fields read their values from it, like in the back end form.
+     *
+     * @param array<string, mixed> $config
+     * @param array<mixed>         $rowFields field configurations of one row
+     *
+     * @return array<mixed>
+     *
+     * @throws FieldError
+     */
+    public function rowsToPost(array $config, array $rowFields, mixed $input, mixed $currentValue = null): array
+    {
+        if (null === $input || '' === $input) {
+            $input = [];
+        }
+
+        if (!\is_array($input) || !array_is_list($input)) {
+            throw new FieldError(\sprintf('Expects a list of rows, each an object with these fields: %s.', implode(', ', array_keys($rowFields))));
+        }
+
+        if ([] === $rowFields) {
+            throw new FieldError('The fields of the rows are unknown, edit this field in the back end.');
+        }
+
+        $eval = \is_array($config['eval'] ?? null) ? $config['eval'] : [];
+        $current = array_values(array_filter(StringUtil::deserialize($currentValue, true), \is_array(...)));
+        $hasEnable = 'rowWizard' === ($config['inputType'] ?? null) && \in_array('enable', (array) ($eval['actions'] ?? []), true);
+        $post = [];
+
+        foreach ($input as $i => $row) {
+            // eval.flatArray: rows with a single field are stored as a list of values
+            if (!\is_array($row) && ($eval['flatArray'] ?? false) && 1 === \count($rowFields)) {
+                $row = [array_key_first($rowFields) => $row];
+            }
+
+            if (!\is_array($row) || ([] !== $row && array_is_list($row))) {
+                throw new FieldError(\sprintf('Row %d must be an object with these fields: %s.', $i + 1, implode(', ', array_keys($rowFields))));
+            }
+
+            foreach (array_keys($row) as $key) {
+                // Stored rows may have additional keys, which the back end form drops
+                if (!isset($rowFields[$key]) && !($hasEnable && 'enable' === $key) && [] === array_filter($current, static fn (array $stored): bool => \array_key_exists($key, $stored))) {
+                    throw new FieldError(\sprintf('Unknown field "%s" in row %d. Available fields: %s.', $key, $i + 1, implode(', ', array_keys($rowFields))));
+                }
+            }
+
+            $post[$i] = [];
+
+            foreach ($rowFields as $key => $rowConfig) {
+                $rowConfig = \is_array($rowConfig) ? $rowConfig : [];
+                $nested = self::ROW_WIDGETS[$rowConfig['inputType'] ?? ''] ?? null;
+                $value = $row[$key] ?? null;
+
+                try {
+                    if (null === $nested) {
+                        $post[$i][$key] = $this->toPost($rowConfig, $value, $current[$i][$key] ?? null);
+                    } else {
+                        $nestedFields = $rowConfig[$nested] ?? $rowConfig['eval'][$nested] ?? null;
+                        $post[$i][$key] = $this->rowsToPost($rowConfig, \is_array($nestedFields) ? $nestedFields : [], $value, $current[$i][$key] ?? null);
+                    }
+                } catch (FieldError $e) {
+                    throw new FieldError(\sprintf('Row %d, "%s": %s', $i + 1, $key, $e->getMessage()));
+                }
+            }
+
+            if ($hasEnable) {
+                $post[$i]['enable'] = $row['enable'] ?? $current[$i]['enable'] ?? false ? '1' : '';
+            }
+        }
+
+        if ('rowWizard' === ($config['inputType'] ?? null)) {
+            $post['_rows'] = array_keys($post);
+        }
+
+        return $post;
+    }
+
+    /**
+     * Row widgets create a widget per row and field, which read the request
+     * themselves. They get their own request, so that nothing is left behind for
+     * other fields.
+     *
+     * @param array<mixed> $post
+     */
+    private function validateRows(Widget $widget, string $field, array $post): void
+    {
+        $current = $this->requestStack->getCurrentRequest();
+        $values = [...($current?->request->all() ?? []), $field => $post];
+
+        $request = $current?->duplicate(null, $values) ?? new Request([], $values);
+        $request->setMethod('POST');
+        $request->attributes->set('_scope', 'backend');
+
+        $this->requestStack->push($request);
+
+        try {
+            $widget->validate();
+        } finally {
+            $this->requestStack->pop();
+        }
+    }
+
+    /**
+     * @throws FieldError
+     */
+    private function pickerIds(mixed $input, bool $multiple): string
+    {
+        $ids = match (true) {
+            \is_array($input) => array_values($input),
+            \is_string($input) => '' === trim($input) ? [] : array_map(trim(...), explode(',', $input)),
+            default => [$input],
+        };
+
+        foreach ($ids as $id) {
+            if (!\is_int($id) && !(\is_string($id) && ctype_digit($id))) {
+                throw new FieldError('Expects record IDs (integers).');
+            }
+        }
+
+        if (!$multiple && \count($ids) > 1) {
+            throw new FieldError('Expects a single record ID.');
+        }
+
+        return implode(',', $ids);
+    }
+
+    /**
+     * Widget::__get() is documented as string, but returns the configured value.
+     */
+    private static function property(Widget $widget, string $name): mixed
+    {
+        return $widget->__get($name);
+    }
+
+    private static function hasContent(mixed $value): bool
+    {
+        if (\is_array($value)) {
+            foreach ($value as $key => $item) {
+                if ('_rows' !== $key && self::hasContent($item)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return \is_scalar($value) && !\in_array(trim((string) $value), ['', '0'], true);
     }
 
     private function scalar(mixed $value): string
@@ -186,6 +386,17 @@ class FieldProcessor
     {
         if ('' === $input) {
             return '';
+        }
+
+        // Rows contain dates as stored: a timestamp or text in the configured format
+        if (\is_string($input) && preg_match('/^\d{9,}$/', $input)) {
+            $input = (int) $input;
+        } elseif (\is_string($input) && !preg_match('/^\d{4}-\d{2}-\d{2}/', $input)) {
+            $date = \DateTimeImmutable::createFromFormat('!'.Config::get($rgxp.'Format'), $input);
+
+            if (false !== $date && false === \DateTimeImmutable::getLastErrors()) {
+                return $input;
+            }
         }
 
         if (\is_int($input)) {
@@ -212,6 +423,10 @@ class FieldProcessor
      */
     private function fileUuid(mixed $file): string
     {
+        if (\is_array($file)) {
+            $file = $file['uuid'] ?? null;
+        }
+
         if (!\is_string($file) || '' === trim($file)) {
             throw new FieldError('Expects a file UUID or path.');
         }

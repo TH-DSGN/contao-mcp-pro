@@ -136,13 +136,13 @@ class RecordPresenter
         }
 
         // Contao 5 stores plain text HTML-encoded; show it like the back end form
-        $decode = \is_string($value) && null !== $this->encoder && $this->encoder->usesLegacyEncoding() && !DcaSchema::allowsHtml($config);
+        $decode = \is_string($value) && null !== $this->encoder && $this->encoder->usesLegacyEncoding() && !DcaSchema::allowsHtml($config) && !($eval['useRawRequestData'] ?? false);
 
         if (\is_string($value) && str_starts_with($value, 'a:')) {
             $data = StringUtil::deserialize($value);
 
             if (\is_array($data)) {
-                return $this->convertNested($decode ? InputEncoder::decode($data) : $data);
+                return $this->convertNested($decode ? $this->decodeRows($config, $data) : $data);
             }
         }
 
@@ -185,6 +185,47 @@ class RecordPresenter
     }
 
     /**
+     * Rows of a rowWizard or multiColumnWizard: only decode the fields without HTML.
+     *
+     * @param array<string, mixed> $config
+     * @param array<mixed>         $data
+     *
+     * @return array<mixed>
+     */
+    private function decodeRows(array $config, array $data): array
+    {
+        $fields = $config['fields'] ?? $config['eval']['fields'] ?? $config['eval']['columnFields'] ?? null;
+
+        if (!\is_array($fields)) {
+            return InputEncoder::decode($data);
+        }
+
+        foreach ($data as $i => $row) {
+            if (!\is_array($row)) {
+                $data[$i] = \is_string($row) ? InputEncoder::decode($row) : $row;
+
+                continue;
+            }
+
+            foreach ($row as $key => $value) {
+                $field = \is_array($fields[$key] ?? null) ? $fields[$key] : [];
+
+                if (DcaSchema::allowsHtml($field) || ($field['eval']['useRawRequestData'] ?? false)) {
+                    continue;
+                }
+
+                if (\is_array($value)) {
+                    $data[$i][$key] = $this->decodeRows($field, $value);
+                } elseif (\is_string($value)) {
+                    $data[$i][$key] = InputEncoder::decode($value);
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    /**
      * @param array<mixed> $data
      *
      * @return array<mixed>
@@ -193,7 +234,7 @@ class RecordPresenter
     {
         $binary = array_values(array_filter($data, static fn (mixed $item): bool => \is_string($item) && Validator::isBinaryUuid($item)));
 
-        if ([] !== $binary && \count($binary) === \count($data)) {
+        if ([] !== $binary && \count($binary) === \count($data) && !\is_string(array_key_first($data))) {
             return $this->files($binary);
         }
 

@@ -197,6 +197,22 @@ final class WriteToolsSmokeSection implements SmokeSectionInterface
         $runner->assert(!$sectionUpdated->isError && str_contains((string) $this->value('tl_content', $section, 'sectionHeadline'), 'Prices'), 'content_update changes the section headline');
         $runner->assert('field_not_allowed' === $this->error($runner->call('content_update', ['id' => $headline, 'fields' => ['sectionHeadline' => ['value' => 'x', 'unit' => 'h3']]])), 'content_update outside an accordion rejects the section headline');
 
+        // Contao 5.7+: the rows of a description list are widgets of their own
+        if (isset($GLOBALS['BE_FFL']['rowWizard'], $GLOBALS['TL_DCA']['tl_content']['palettes']['description_list'])) {
+            $rows = [['key' => 'Size & weight', 'value' => '10 cm < 1 m'], ['key' => 'Color', 'value' => 'red {{br}}']];
+            $list = $runner->call('content_create', ['parent_id' => $article, 'fields' => ['type' => 'description_list', 'data' => $rows]]);
+            $listId = (int) ($list->data['id'] ?? 0);
+
+            $runner->assert(!$list->isError && $rows === ($runner->call('content_get', ['id' => $listId])->data['data'] ?? null), 'content_create stores the rows of a description list');
+
+            $rows[0]['value'] = '12 cm';
+            $listUpdated = $runner->call('content_update', ['id' => $listId, 'fields' => ['data' => $rows]]);
+
+            $runner->assert(!$listUpdated->isError && $rows === ($runner->call('content_get', ['id' => $listId])->data['data'] ?? null), 'content_update changes a row and keeps the others');
+            $runner->assert('validation_failed' === $this->error($runner->call('content_update', ['id' => $listId, 'fields' => ['data' => [['name' => 'x']]]])), 'content_update with an unknown row field is rejected');
+            $runner->assert($rows === ($runner->call('content_get', ['id' => $listId])->data['data'] ?? null), 'a rejected row change keeps the stored rows');
+        }
+
         $articleDeleted = $runner->call('article_delete', ['id' => $article]);
         $runner->assert(!$articleDeleted->isError && false === $this->value('tl_content', $headline, 'id'), 'article_delete removes the article with its elements');
     }

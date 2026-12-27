@@ -6,6 +6,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-27
+
+### Fixed
+
+- Fields made of rows (`rowWizard`, e.g. the description list of Contao 5.7+,
+  and `multiColumnWizard`) are saved. The tools reported success but stored
+  empty rows. Unknown fields and invalid values of a row are rejected, and a
+  widget that drops all submitted rows now causes an error instead of data loss.
+- Pickers (e.g. news categories, nodes) and tags accept lists. They failed with
+  `internal_error`.
+- Fields that use the raw request data (e.g. the condition of
+  `terminal42/contao-conditionalformfields`) are no longer HTML-encoded, so
+  conditions with quotes or comparisons are accepted.
+- Files can be written back as returned by the read tools (`{uuid, path}`).
+
 ## [1.0.4] - 2026-12-27
 
 ### Fixed
