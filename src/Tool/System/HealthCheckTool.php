@@ -33,6 +33,14 @@ final class HealthCheckTool implements ToolInterface
 
     private const CRON_MAX_AGE = 86400;
 
+    /**
+     * @param bool|null $reported what opcache_get_status() says, null if the host does not allow to read it
+     */
+    public static function isOpcacheActive(bool|null $reported, bool $loaded, string $setting): bool
+    {
+        return $reported ?? ($loaded && filter_var($setting, FILTER_VALIDATE_BOOL));
+    }
+
     public function __construct(
         private readonly Connection $connection,
         private readonly ContaoFramework $framework,
@@ -229,7 +237,15 @@ final class HealthCheckTool implements ToolInterface
      */
     private function opcache(): array
     {
-        $enabled = \function_exists('opcache_get_status') && false !== @opcache_get_status(false);
+        // Plesk, among others, disables opcache_get_status() by default, so the status
+        // cannot be read there
+        $readable = \function_exists('opcache_get_status') && '' === (string) \ini_get('opcache.restrict_api');
+
+        $enabled = self::isOpcacheActive(
+            $readable ? false !== @opcache_get_status(false) : null,
+            \extension_loaded('Zend OPcache'),
+            (string) \ini_get('opcache.enable'),
+        );
 
         if (!$enabled && 'prod' === $this->environment) {
             return self::check('opcache', 'warning', 'OPcache is not active; the site is slower than it could be.');

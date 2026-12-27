@@ -101,7 +101,21 @@ class RecordPresenter
         if (($eval['mcpJson'] ?? false) && \is_string($value)) {
             $json = json_decode($value, true);
 
-            return \is_array($json) ? $json : $value;
+            if (!\is_array($json)) {
+                return $value;
+            }
+
+            // Fields with several values are serialized inside the JSON
+            array_walk_recursive(
+                $json,
+                static function (mixed &$item): void {
+                    if (\is_string($item) && str_starts_with($item, 'a:')) {
+                        $item = @StringUtil::deserialize($item);
+                    }
+                },
+            );
+
+            return $json;
         }
 
         if (\in_array($eval['rgxp'] ?? null, self::DATE_RGXP, true)) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ThDsgn\ContaoMcpBundle\Command\Smoke;
 
+use Contao\Database;
+use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use ThDsgn\ContaoMcpBundle\Security\McpSecurityContext;
 use ThDsgn\ContaoMcpBundle\Tool\Rsce\RsceConfig;
@@ -65,7 +67,7 @@ final class RsceSmokeSection implements SmokeSectionInterface
 
             $type = $runner->call('rsce_type_get', ['type' => self::TYPE]);
 
-            $runner->assert(!$type->isError && ['title', 'text', 'variant', 'theme', 'page', 'items'] === array_column($type->data['fields'] ?? [], 'name') && ['light', 'dark'] === array_keys($type->data['fields'][2]['options'] ?? []), 'rsce_type_get describes the fields and options');
+            $runner->assert(!$type->isError && ['title', 'text', 'variant', 'theme', 'page', 'files', 'items'] === array_column($type->data['fields'] ?? [], 'name') && ['light', 'dark'] === array_keys($type->data['fields'][2]['options'] ?? []), 'rsce_type_get describes the fields and options');
             $runner->assert(['headline', 'caption', 'playerSRC'] === ($type->data['standard_fields'] ?? null), 'rsce_type_get lists the fields of the element itself, including "standardField" fields');
             $runner->assert('not_found' === $this->error($runner->call('rsce_type_get', ['type' => 'rsce_does_not_exist'])), 'rsce_type_get of an unknown type returns not_found');
 
@@ -83,6 +85,30 @@ final class RsceSmokeSection implements SmokeSectionInterface
             $runner->assert(!$created->isError && 'Hello' === ($stored['title'] ?? null) && (string) $page === ($stored['page'] ?? null) && [['text' => 'One', 'highlight' => '1'], ['text' => 'Two']] === ($stored['items'] ?? null), 'content_create stores the data like the back end');
             $runner->assert('0' === ($stored['theme'] ?? null), 'content_create accepts the option "0"');
             $runner->assert(!str_contains((string) ($stored['text'] ?? ''), '<script'), 'content_create sanitizes HTML in the data');
+
+            $paths = [];
+            $uuids = [];
+
+            foreach (['a.webm', 'b.mp4'] as $name) {
+                $paths[] = $path = 'files/mcp-rsce-'.$f->suffix.'-'.$name;
+
+                $uuid = Database::getInstance()->getUuid();
+                $uuids[] = StringUtil::binToUuid($uuid);
+
+                $f->insert('tl_files', ['uuid' => $uuid, 'tstamp' => time(), 'type' => 'file', 'path' => $path, 'name' => basename($path), 'extension' => pathinfo($path, PATHINFO_EXTENSION), 'hash' => md5($path)]);
+            }
+
+            $multiple = ['files' => $paths, 'items' => [['text' => 'One', 'pages' => [$root, $page]]]] + $data;
+            $expected = [serialize($uuids), serialize([(string) $root, (string) $page])];
+            $saved = $runner->call('content_update', ['id' => $id, 'fields' => ['rsce_data' => $multiple]]);
+            $stored = $this->data($id);
+
+            $runner->assert(!$saved->isError && $expected === [$stored['files'] ?? null, $stored['items'][0]['pages'] ?? null], 'several files and pages are stored serialized like in the back end');
+
+            $read = $runner->call('content_get', ['id' => $id])->data['rsce_data'] ?? [];
+
+            $runner->assert($uuids === ($read['files'] ?? null) && !$runner->call('content_update', ['id' => $id, 'fields' => ['rsce_data' => $read]])->isError && $stored === $this->data($id), 'the data of content_get can be written back unchanged');
+            $runner->assert(!$runner->call('content_update', ['id' => $id, 'fields' => ['rsce_data' => $stored]])->isError && $stored === $this->data($id), 'the serialized form is accepted as input');
 
             $caption = $runner->call('content_update', ['id' => $id, 'fields' => ['caption' => 'Smoke caption']]);
             $get = $runner->call('content_get', ['id' => $id]);

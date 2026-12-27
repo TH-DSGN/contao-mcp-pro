@@ -6,6 +6,23 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-27
+
+### Fixed
+
+- RockSolid Custom Elements: fields with several values (files, pages,
+  options, image sizes …) are stored serialized like in the back end form,
+  also inside lists. They were stored as JSON arrays, with which the element
+  could not be opened in the back end. Both forms are accepted as input. Run
+  `contao:migrate` after the update to repair existing elements.
+- `health_check` no longer reports OPcache as inactive when the host disables
+  `opcache_get_status()` (the Plesk default); it reads the configuration then.
+
+### Changed
+
+- README: a PHP `memory_limit` of at least 256 MB is recommended, also on the
+  console; the description of the scope is up to date.
+
 ## [1.0.3] - 2026-12-22
 
 ### Fixed

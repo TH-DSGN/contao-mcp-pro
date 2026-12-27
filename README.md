@@ -1,4 +1,4 @@
-# Contao MCP Bundle
+# Contao MCP Pro
 
 Macht eine Contao-Installation zu einem **MCP-Server** (Model Context Protocol).
 Claude und andere MCP-Clients können damit Inhalte und Struktur der Seite lesen
@@ -6,18 +6,19 @@ und bearbeiten – immer mit den Rechten eines Contao-Backend-Benutzers.
 
 English version: [README.en.md](README.en.md)
 
-> Status: Phase 5 (Notification Center und Erweiterungen). Seiten, Artikel,
-> Inhaltselemente, Dateien, Kalender, News, FAQ, Formulare, Mitglieder,
-> Newsletter, Kommentare, SEO und Weiterleitungen lassen sich lesen und
-> schreiben, dazu Suche und Seitenvorschau. Dazu kommen Notification Center,
-> Leads (nur lesend), RockSolid Custom Elements und ChangeLanguage. OAuth 2.1
-> für Claude-Connectors, persönliche API-Tokens und das Backend-Modul
-> „MCP-Server“. Layouts, Themes und Module folgen in Phase 6.
+> **Umfang:** Seiten, Artikel, Inhaltselemente, Dateien, Kalender, News, FAQ,
+> Formulare, Mitglieder, Newsletter, Kommentare, SEO und Weiterleitungen lassen
+> sich lesen und schreiben, ebenso Themes, Layouts, Module, Bildgrößen und
+> Templates. Dazu kommen Suche und Seitenvorschau, Versionen und Systemcheck,
+> Notification Center, Leads (nur lesend), RockSolid Custom Elements und
+> ChangeLanguage. Die Anmeldung läuft über OAuth 2.1 (Claude-Connectors) oder
+> persönliche API-Tokens, die Verwaltung über das Backend-Modul „MCP-Server“.
 
 ## Voraussetzungen
 
 - Contao 5.3 LTS, 5.7 LTS oder 6.0
-- PHP 8.2 oder höher
+- PHP 8.2 oder höher, `memory_limit` von mindestens 256 MB empfohlen (auch auf
+  der Konsole; mit 128 MB kann `cache:clear` bei vielen Erweiterungen abbrechen)
 - MySQL ≥ 8.0 oder MariaDB ≥ 10.6
 - HTTPS in Produktion
 

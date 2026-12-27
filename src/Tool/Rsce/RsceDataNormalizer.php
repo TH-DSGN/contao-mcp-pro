@@ -11,9 +11,10 @@ use Contao\Validator;
 use ThDsgn\ContaoMcpBundle\Writer\InputEncoder;
 
 /**
- * Checks RSCE data against the field configuration of the element type and brings
- * it into the form RSCE's back end form stores: strings, "1" for checkboxes, file
- * UUIDs as text, page IDs as strings, lists as arrays of objects.
+ * Checks RSCE data against the field configuration of the element type and brings it
+ * into the form RSCE's back end form stores: strings, "1" for checkboxes, file UUIDs as
+ * text, page IDs as strings, lists as arrays of objects. Fields with several values are
+ * strings, too: Contao serializes them before RSCE's save callback.
  */
 final class RsceDataNormalizer
 {
@@ -65,6 +66,40 @@ final class RsceDataNormalizer
         foreach ($fields as $name => $config) {
             if (\is_array($config) && 'list' === ($config['inputType'] ?? null)) {
                 $data[$name] = [];
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Brings array values of stored data into the serialized form of the back end
+     * form (versions before stored them as JSON arrays). Everything else is kept.
+     *
+     * @param array<string, mixed> $fields
+     * @param array<mixed>         $data
+     *
+     * @return array<mixed>
+     */
+    public function repair(array $fields, array $data): array
+    {
+        foreach ($data as $name => $value) {
+            $config = $fields[$name] ?? null;
+
+            if (!\is_array($value) || !\is_array($config) || !isset($config['inputType']) || \in_array($config['inputType'], self::LAYOUT_TYPES, true)) {
+                continue;
+            }
+
+            if ('list' !== $config['inputType']) {
+                $data[$name] = [] === $value ? '' : $this->serialize(\is_array($config['eval'] ?? null) ? $config['eval'] : [], $value);
+
+                continue;
+            }
+
+            foreach ($value as $i => $item) {
+                if (\is_array($item)) {
+                    $data[$name][$i] = $this->repair(\is_array($config['fields'] ?? null) ? $config['fields'] : [], $item);
+                }
             }
         }
 
@@ -161,7 +196,7 @@ final class RsceDataNormalizer
             }
 
             $eval = \is_array($config['eval'] ?? null) ? $config['eval'] : [];
-            $value = $data[$name] ?? null;
+            $value = $this->unserialize($config, $eval, $data[$name] ?? null);
 
             if ($this->isEmpty($value)) {
                 if (($eval['mandatory'] ?? false) || ('list' === $config['inputType'] && ($config['minItems'] ?? 0) > 0)) {
@@ -176,7 +211,8 @@ final class RsceDataNormalizer
                 continue;
             }
 
-            $result[$name] = $this->value($config, $eval, $value, $path.$name, $errors);
+            $value = $this->value($config, $eval, $value, $path.$name, $errors);
+            $result[$name] = \is_array($value) && 'list' !== $config['inputType'] ? $this->serialize($eval, $value) : $value;
         }
 
         return $result;
@@ -221,7 +257,8 @@ final class RsceDataNormalizer
                 return $items;
 
             case 'checkbox':
-                if ([] === $this->options($config) && !$multiple) {
+                // Without "multiple" the back end form shows one checkbox with the value 1
+                if (!$multiple) {
                     return \in_array($value, [true, 1, '1'], true) ? '1' : '';
                 }
 
@@ -232,6 +269,7 @@ final class RsceDataNormalizer
                 return $this->choice($config, $value, $multiple, $path, $errors);
 
             case 'fileTree':
+            case 'fineUploader':
                 return $this->files($value, $multiple, $path, $errors);
 
             case 'pageTree':
@@ -239,6 +277,12 @@ final class RsceDataNormalizer
 
             case 'text':
             case 'textarea':
+                if ($multiple && \is_array($value)) {
+                    $single = ['eval' => ['multiple' => false] + $eval] + $config;
+
+                    return array_map(fn (mixed $item): mixed => $this->isEmpty($item) ? '' : $this->value($single, $single['eval'], $item, $path, $errors), $value);
+                }
+
                 if (!\is_scalar($value)) {
                     $errors[] = \sprintf('%s: expects text.', $path);
 
@@ -270,7 +314,7 @@ final class RsceDataNormalizer
                 return $this->encoder->encodeValue($text, $flags['allowHtml'], $flags['preserveTags'], $flags['decodeEntities']);
 
             default:
-                // Other widgets (e.g. inputUnit, imageSize) are stored as passed
+                // Other widgets (e.g. inputUnit, imageSize) are not checked
                 return $value;
         }
     }
@@ -392,6 +436,79 @@ final class RsceDataNormalizer
         }
 
         return $result;
+    }
+
+    /**
+     * Accepts the stored form (serialized or with the separator of eval.csv) of a
+     * field with several values as input.
+     *
+     * @param array<string, mixed> $config
+     * @param array<string, mixed> $eval
+     */
+    private function unserialize(array $config, array $eval, mixed $value): mixed
+    {
+        $multiple = (bool) ($eval['multiple'] ?? false);
+
+        if (!\is_string($value) || 'list' === $config['inputType'] || (!$multiple && \in_array($config['inputType'], ['text', 'textarea'], true))) {
+            return $value;
+        }
+
+        if (str_starts_with($value, 'a:')) {
+            $value = @StringUtil::deserialize($value);
+        } elseif ($multiple && '' !== $value && null !== ($separator = $this->separator($eval))) {
+            $value = StringUtil::trimsplit($separator, $value);
+        }
+
+        // Nothing selected
+        return [''] === $value ? [] : $value;
+    }
+
+    /**
+     * Like DC_Table: a serialized array, or a separated list with eval.csv.
+     *
+     * @param array<string, mixed> $eval
+     * @param array<mixed>         $value
+     */
+    private function serialize(array $eval, array $value): string
+    {
+        $value = $this->strings($value);
+
+        if (($eval['multiple'] ?? false) && null !== ($separator = $this->separator($eval))) {
+            return implode($separator, array_filter($value, \is_string(...)));
+        }
+
+        ksort($value);
+
+        return serialize($value);
+    }
+
+    /**
+     * @param array<string, mixed> $eval
+     */
+    private function separator(array $eval): string|null
+    {
+        $separator = $eval['csv'] ?? null;
+
+        return \is_string($separator) && '' !== $separator ? $separator : null;
+    }
+
+    /**
+     * Widgets return strings.
+     *
+     * @param array<mixed> $value
+     *
+     * @return array<mixed>
+     */
+    private function strings(array $value): array
+    {
+        return array_map(
+            fn (mixed $item): array|string => match (true) {
+                \is_array($item) => $this->strings($item),
+                \is_scalar($item) => (string) $item,
+                default => '',
+            },
+            $value,
+        );
     }
 
     private function isEmpty(mixed $value): bool
