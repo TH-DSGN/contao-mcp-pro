@@ -305,6 +305,7 @@ class McpServerBackend
                 'name' => $tool->getName(),
                 'description' => $tool->getDescription(),
                 'base' => $tool->isBaseTool(),
+                'missing_package' => $this->toolRegistry->missingPackage($tool),
                 'enabled' => $tool->isBaseTool() || !\in_array($tool->getName(), $config->disabledTools, true),
             ];
         }

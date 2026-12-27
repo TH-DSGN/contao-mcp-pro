@@ -154,7 +154,7 @@
                 {% for tool in tools %}
                     <tr>
                         <td><input type="checkbox" name="enabled[]" value="{{ tool.name }}" {{ tool.enabled ? 'checked' : '' }} {{ tool.base ? 'disabled' : '' }}></td>
-                        <td><code>{{ tool.name }}</code>{% if tool.base %}<br><span class="muted">{{ 'MCP.base_tool'|trans({}, d) }}</span>{% endif %}</td>
+                        <td><code>{{ tool.name }}</code>{% if tool.base %}<br><span class="muted">{{ 'MCP.base_tool'|trans({}, d) }}</span>{% endif %}{% if tool.missing_package %}<br><span class="muted">{{ 'MCP.tool_missing_package'|trans({}, d) }} {{ tool.missing_package }}</span>{% endif %}</td>
                         <td>{{ tool.description }}</td>
                     </tr>
                 {% endfor %}

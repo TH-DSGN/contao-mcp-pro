@@ -8,12 +8,12 @@ use Doctrine\DBAL\Connection;
 use Mcp\Schema\ToolAnnotations;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
 use ThDsgn\ContaoMcpBundle\Tool\ErrorCode;
+use ThDsgn\ContaoMcpBundle\Tool\ExtensionToolInterface;
 use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
 use ThDsgn\ContaoMcpBundle\Tool\ToolException;
-use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
 
-final class PageLanguageLinkListTool implements ToolInterface
+final class PageLanguageLinkListTool implements ExtensionToolInterface
 {
     public function __construct(
         private readonly Extensions $extensions,
@@ -53,6 +53,11 @@ final class PageLanguageLinkListTool implements ToolInterface
     public function isBaseTool(): bool
     {
         return false;
+    }
+
+    public function getRequiredExtension(): array
+    {
+        return ['bundle' => LanguageLinks::BUNDLE, 'package' => LanguageLinks::PACKAGE];
     }
 
     public function execute(array $arguments, ToolContext $context): array

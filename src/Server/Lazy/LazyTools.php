@@ -17,9 +17,12 @@ final class LazyTools
 {
     /**
      * @param array<string, ToolInterface> $tools
+     * @param array<string, ToolInterface> $unavailable tools whose extension is missing: not found by the search, but they name the package when called
      */
-    public function __construct(private readonly array $tools)
-    {
+    public function __construct(
+        private readonly array $tools,
+        private readonly array $unavailable = [],
+    ) {
     }
 
     /**
@@ -35,7 +38,7 @@ final class LazyTools
      */
     public function get(string $name): ToolInterface
     {
-        return $this->tools[$name] ?? throw new ToolException(ErrorCode::NotFound, \sprintf('Unknown or disabled tool "%s".', $name), 'Call tools_search to find the right tool.');
+        return $this->tools[$name] ?? $this->unavailable[$name] ?? throw new ToolException(ErrorCode::NotFound, \sprintf('Unknown or disabled tool "%s".', $name), 'Call tools_search to find the right tool.');
     }
 
     /**

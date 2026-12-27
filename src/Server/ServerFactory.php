@@ -53,12 +53,19 @@ final class ServerFactory
             );
         }
 
+        // In lazy mode, tool_call answers for these tools
+        $unavailable = $config->lazyMode ? [] : $this->registry->unavailable($config);
+
+        if ([] !== $unavailable) {
+            $builder->addRequestHandler(new UnavailableToolsHandler($unavailable, $this->executor, $context));
+        }
+
         return $builder->build();
     }
 
     /**
-     * The tools of tools/list: all enabled tools, or in lazy mode the base tools and
-     * the meta tools that reach the others.
+     * The tools of tools/list: all enabled tools whose extension is installed, or in
+     * lazy mode the base tools and the meta tools that reach the others.
      *
      * @return array<string, ToolInterface>
      */
@@ -70,7 +77,7 @@ final class ServerFactory
             return $enabled;
         }
 
-        $lazy = new LazyTools($enabled);
+        $lazy = new LazyTools($enabled, $this->registry->unavailable($config));
         $tools = array_filter($enabled, static fn (ToolInterface $tool): bool => $tool->isBaseTool());
 
         foreach ([new ToolsSearchTool($lazy), new ToolDescribeTool($lazy), new ToolCallTool($lazy, $this->executor)] as $tool) {

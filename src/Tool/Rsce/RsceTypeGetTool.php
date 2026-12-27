@@ -10,15 +10,15 @@ use Contao\System;
 use Mcp\Schema\ToolAnnotations;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
 use ThDsgn\ContaoMcpBundle\Tool\ErrorCode;
+use ThDsgn\ContaoMcpBundle\Tool\ExtensionToolInterface;
 use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
 use ThDsgn\ContaoMcpBundle\Tool\ToolException;
-use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
 
 /**
  * The fields of an RSCE content element type, i.e. the shape of its rsce_data.
  */
-final class RsceTypeGetTool implements ToolInterface
+final class RsceTypeGetTool implements ExtensionToolInterface
 {
     public function __construct(
         private readonly Extensions $extensions,
@@ -59,6 +59,11 @@ final class RsceTypeGetTool implements ToolInterface
     public function isBaseTool(): bool
     {
         return false;
+    }
+
+    public function getRequiredExtension(): array
+    {
+        return ['bundle' => RsceConfig::BUNDLE, 'package' => RsceConfig::PACKAGE];
     }
 
     public function execute(array $arguments, ToolContext $context): array

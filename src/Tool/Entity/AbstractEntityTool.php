@@ -7,14 +7,14 @@ namespace ThDsgn\ContaoMcpBundle\Tool\Entity;
 use Doctrine\DBAL\ArrayParameterType;
 use Mcp\Schema\ToolAnnotations;
 use ThDsgn\ContaoMcpBundle\Tool\ErrorCode;
+use ThDsgn\ContaoMcpBundle\Tool\ExtensionToolInterface;
 use ThDsgn\ContaoMcpBundle\Tool\ToolException;
-use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
 
 /**
  * Base of the generic tools for one Contao table. Concrete tools only name the
  * tool, describe it and return their EntityDefinition.
  */
-abstract class AbstractEntityTool implements ToolInterface
+abstract class AbstractEntityTool implements ExtensionToolInterface
 {
     private EntityDefinition|null $definition = null;
 
@@ -25,6 +25,13 @@ abstract class AbstractEntityTool implements ToolInterface
     public function isBaseTool(): bool
     {
         return false;
+    }
+
+    public function getRequiredExtension(): array|null
+    {
+        $definition = $this->definition();
+
+        return null === $definition->bundle ? null : ['bundle' => $definition->bundle, 'package' => (string) $definition->package];
     }
 
     abstract protected function createDefinition(): EntityDefinition;

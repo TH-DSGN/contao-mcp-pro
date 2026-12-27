@@ -101,7 +101,7 @@ settings, whether the contents match the extension, and remove scripts from
 SVG images.
 
 Calendars, news, FAQ, newsletters and comments are optional Contao bundles.
-Without them the tools return `extension_not_available`.
+Without them their tools are not listed.
 
 **No e-mails are sent**, with one exception: `nc_send_test`, see below.
 Newsletters can be created and edited, but only sent in the back end. `form_test` checks a form with sample input and shows what a
@@ -132,12 +132,17 @@ sources.
 
 The tools for [Notification Center](https://github.com/terminal42/contao-notification_center)
 (2.0 or later), [Leads](https://github.com/terminal42/contao-leads),
-[RockSolid Custom Elements](https://github.com/madeyourday/contao-rocksolid-custom-elements)
-and [ChangeLanguage](https://github.com/terminal42/contao-changelanguage) are
-only active if the package is installed; otherwise they return
-`extension_not_available`. Notification Center, URL rewrites and Leads do not
-support Contao 6.0 yet.
+[RockSolid Custom Elements](https://github.com/madeyourday/contao-rocksolid-custom-elements),
+[ChangeLanguage](https://github.com/terminal42/contao-changelanguage) and
+[news categories](https://github.com/codefog/contao-news_categories) are only
+listed if the package is installed. A direct call without it returns
+`extension_not_available` and names the package. Notification Center, URL
+rewrites, Leads and news categories do not support Contao 6.0 yet.
 
+- **News categories:** create, change, move and delete them; `news_get` shows
+  categories and tags, `news_update` assigns them.
+- **Languages:** link pages (`page_language_link_*`) and news, events and FAQs
+  (`entry_language_link_*`) to their translations.
 - **Notifications:** gateways, notifications, messages and languages
   (recipients, subject, text with simple tokens) can be set up entirely in
   the chat. `nc_tokens_list` lists the tokens of a notification type, e.g.

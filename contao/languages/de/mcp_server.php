@@ -74,6 +74,7 @@ $GLOBALS['TL_LANG']['MCP'] = [
     'enabled' => 'Aktiv',
     'description' => 'Beschreibung',
     'base_tool' => 'Basis-Tool, immer aktiv',
+    'tool_missing_package' => 'Nicht verfügbar, es fehlt die Erweiterung',
     'tokens_hint' => 'Persönliche API-Tokens für Claude Code, Skripte oder CI. Ein Token handelt mit den Rechten seines Benutzers.',
     'new_token' => 'Neues Token',
     'new_token_hint' => 'Kopieren Sie das Token jetzt. Es wird nur dieses eine Mal angezeigt.',

@@ -8,6 +8,7 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use ThDsgn\ContaoMcpBundle\Tool\Entity\DateArgument;
 use ThDsgn\ContaoMcpBundle\Tool\Entity\EntityDefinition;
 use ThDsgn\ContaoMcpBundle\Tool\Entity\EntityListTool;
+use ThDsgn\ContaoMcpBundle\Tool\NewsCategory\NewsCategoryEntities;
 
 final class NewsListTool extends EntityListTool
 {
@@ -28,13 +29,25 @@ final class NewsListTool extends EntityListTool
 
     protected function extraProperties(): array
     {
-        return DateArgument::rangeProperties('news items dated');
+        $properties = DateArgument::rangeProperties('news items dated');
+
+        if ($this->services->extensions->has(NewsCategoryEntities::BUNDLE)) {
+            $properties['category_id'] = ['type' => 'integer', 'minimum' => 1, 'description' => 'Only news items with this category (news_category_list).'];
+        }
+
+        return $properties;
     }
 
     protected function applyExtra(QueryBuilder $qb, array $arguments): void
     {
         if (isset($arguments['from'])) {
             $qb->andWhere('date >= :from')->setParameter('from', DateArgument::timestamp($arguments['from'], false));
+        }
+
+        if (isset($arguments['category_id'])) {
+            $this->services->extensions->require(NewsCategoryEntities::BUNDLE, NewsCategoryEntities::PACKAGE);
+
+            $qb->andWhere('id IN (SELECT news_id FROM tl_news_categories WHERE category_id = :category)')->setParameter('category', (int) $arguments['category_id']);
         }
 
         if (isset($arguments['to'])) {

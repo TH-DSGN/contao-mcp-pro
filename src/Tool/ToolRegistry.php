@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThDsgn\ContaoMcpBundle\Tool;
 
 use ThDsgn\ContaoMcpBundle\Config\McpConfig;
+use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
 
 final class ToolRegistry
 {
@@ -21,8 +22,10 @@ final class ToolRegistry
     /**
      * @param iterable<ToolInterface> $tools
      */
-    public function __construct(iterable $tools)
-    {
+    public function __construct(
+        iterable $tools,
+        private readonly Extensions|null $extensions = null,
+    ) {
         foreach ($tools as $tool) {
             $name = $tool->getName();
 
@@ -63,9 +66,43 @@ final class ToolRegistry
     }
 
     /**
+     * The Composer package a tool needs but that is not installed.
+     */
+    public function missingPackage(ToolInterface $tool): string|null
+    {
+        if (null === $this->extensions || !$tool instanceof ExtensionToolInterface) {
+            return null;
+        }
+
+        $extension = $tool->getRequiredExtension();
+
+        return null === $extension || $this->extensions->has($extension['bundle']) ? null : $extension['package'];
+    }
+
+    /**
+     * The tools to list: switched on and their extension is installed.
+     *
      * @return array<string, ToolInterface>
      */
     public function enabled(McpConfig $config): array
+    {
+        return array_filter($this->switchedOn($config), fn (ToolInterface $tool): bool => null === $this->missingPackage($tool));
+    }
+
+    /**
+     * The tools that are switched on, but whose extension is missing.
+     *
+     * @return array<string, ToolInterface>
+     */
+    public function unavailable(McpConfig $config): array
+    {
+        return array_filter($this->switchedOn($config), fn (ToolInterface $tool): bool => null !== $this->missingPackage($tool));
+    }
+
+    /**
+     * @return array<string, ToolInterface>
+     */
+    private function switchedOn(McpConfig $config): array
     {
         return array_filter(
             $this->tools,

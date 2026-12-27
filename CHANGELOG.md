@@ -6,6 +6,22 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+### Added
+
+- Tools of extensions that are not installed are no longer listed or found by
+  `tools_search`, which saves context. Calling one still returns
+  `extension_not_available` with the missing package; the back end shows it, too.
+- Tools `news_category_*` (list, get, create, update, move, delete) for
+  `codefog/contao-news_categories`; `news_list` filters by `category_id`.
+- News categories, tags and other many-to-many fields of `codefog/contao-haste`
+  are shown when reading a record, listed in the changes of a write and found by
+  the usage check.
+- Tools `entry_language_link_list` and `entry_language_link_set` link news
+  items, events and FAQs to their translations
+  (`terminal42/contao-changelanguage`).
+
 ## [1.0.5] - 2026-12-27
 
 ### Fixed

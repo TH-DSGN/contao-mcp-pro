@@ -32,6 +32,14 @@ final class SdkToolHandler implements ToolHandlerInterface
      */
     public function execute(array $arguments, ClientGateway $gateway): CallToolResult
     {
+        return $this->call($arguments);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    public function call(array $arguments): CallToolResult
+    {
         $outcome = $this->executor->execute($this->tool, $arguments, $this->context);
 
         try {

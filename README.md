@@ -108,8 +108,7 @@ den Systemeinstellungen, ob der Inhalt zur Endung passt, und entfernen
 Skripte aus SVG-Bildern.
 
 Kalender, News, FAQ, Newsletter und Kommentare sind optionale
-Contao-Bundles. Fehlt eins, antworten die Tools mit
-`extension_not_available`.
+Contao-Bundles. Fehlt eins, erscheinen seine Tools nicht in der Liste.
 
 **Es werden keine E-Mails verschickt** – mit einer Ausnahme, siehe
 `nc_send_test` unten. Newsletter lassen sich anlegen und bearbeiten,
@@ -142,12 +141,18 @@ Weiterleitungen auf sich selbst und doppelte Quellpfade.
 
 Die Tools für [Notification Center](https://github.com/terminal42/contao-notification_center)
 (ab 2.0), [Leads](https://github.com/terminal42/contao-leads),
-[RockSolid Custom Elements](https://github.com/madeyourday/contao-rocksolid-custom-elements)
-und [ChangeLanguage](https://github.com/terminal42/contao-changelanguage)
-sind nur aktiv, wenn das jeweilige Paket installiert ist; sonst antworten sie
-mit `extension_not_available`. Notification Center, URL-Rewrite und Leads
-unterstützen Contao 6.0 noch nicht.
+[RockSolid Custom Elements](https://github.com/madeyourday/contao-rocksolid-custom-elements),
+[ChangeLanguage](https://github.com/terminal42/contao-changelanguage)
+sowie die [News-Kategorien](https://github.com/codefog/contao-news_categories)
+erscheinen nur, wenn das jeweilige Paket installiert ist. Ein direkter Aufruf
+ohne Paket antwortet mit `extension_not_available` und nennt es. Notification
+Center, URL-Rewrite, Leads und News-Kategorien unterstützen Contao 6.0 noch
+nicht.
 
+- **News-Kategorien:** anlegen, ändern, verschieben und löschen; `news_get`
+  zeigt Kategorien und Tags, `news_update` weist sie zu.
+- **Sprachen:** Seiten (`page_language_link_*`) sowie News, Events und FAQ
+  (`entry_language_link_*`) lassen sich mit ihren Übersetzungen verknüpfen.
 - **Benachrichtigungen:** Gateways, Benachrichtigungen, Nachrichten und
   Sprachen (Empfänger, Betreff, Text mit Simple Tokens) lassen sich komplett
   per Chat einrichten. `nc_tokens_list` nennt die Tokens eines

@@ -14,6 +14,7 @@ use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
 use Symfony\Contracts\Service\ResetInterface;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
+use ThDsgn\ContaoMcpBundle\Tool\Support\Relations;
 
 /**
  * Finds what points to records or files: reference fields derived from the DCA
@@ -106,6 +107,7 @@ class UsageFinder implements ResetInterface
         private readonly ResourceFinderInterface $resourceFinder,
         private readonly string $projectDir,
         private readonly string $uploadPath,
+        private readonly Relations|null $relations = null,
     ) {
     }
 
@@ -294,6 +296,14 @@ class UsageFinder implements ResetInterface
 
             foreach ($this->tables() as $table) {
                 foreach ($this->dcaFields($table) as $field => $config) {
+                    $relation = $this->relations?->relation($table, $field);
+
+                    if (null !== $relation) {
+                        $this->references[$relation['related_table']][] = ['table' => $table, 'field' => $field, 'target' => $relation['related_table'], 'kind' => 'relation', 'column' => $relation['related_field']];
+
+                        continue;
+                    }
+
                     $reference = $this->referenceOf($table, $field, $config);
 
                     if (null !== $reference && null !== ($this->columns($table)[strtolower($field)] ?? null)) {
@@ -362,6 +372,13 @@ class UsageFinder implements ResetInterface
         }
 
         $table = $reference['table'];
+
+        if ('relation' === $reference['kind']) {
+            yield from $this->relations?->findReferences($table, $reference['field'], $values) ?? [];
+
+            return;
+        }
+
         $column = $this->connection->quoteIdentifier($reference['field']);
         $type = $this->columnTypes[$table][strtolower($reference['field'])] ?? Types::STRING;
 

@@ -99,11 +99,19 @@ final class DebugPermissionsCommand extends Command
         }
 
         $tool = $this->registry->get($name);
+        $missing = $this->registry->missingPackage($tool);
+
         $enabled = \array_key_exists($name, $this->registry->enabled($this->configRepository->get()));
 
         $io->section('Tool '.$name);
         $io->definitionList(
-            ['Enabled' => $enabled ? 'yes' : 'no (switched off in the MCP configuration)'],
+            [
+                'Enabled' => match (true) {
+                    $enabled => 'yes',
+                    null !== $missing => \sprintf('no (needs the package %s, which is not installed)', $missing),
+                    default => 'no (switched off in the MCP configuration)',
+                },
+            ],
             ['Base tool' => $tool->isBaseTool() ? 'yes' : 'no'],
         );
     }

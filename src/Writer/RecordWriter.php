@@ -6,11 +6,9 @@ namespace ThDsgn\ContaoMcpBundle\Writer;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Monolog\ContaoContext;
-use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
 use Contao\Database;
 use Contao\DataContainer;
 use Contao\DcaExtractor;
-use Contao\DcaLoader;
 use Contao\StringUtil;
 use Contao\System;
 use Contao\Versions;
@@ -22,13 +20,13 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Attribute\AttributeBagInterface;
-use Symfony\Component\HttpFoundation\Session\Session;
-use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use ThDsgn\ContaoMcpBundle\Security\BackendRequestScope;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
 use ThDsgn\ContaoMcpBundle\Tool\ErrorCode;
 use ThDsgn\ContaoMcpBundle\Tool\Support\DcaSchema;
 use ThDsgn\ContaoMcpBundle\Tool\Support\RecordPresenter;
+use ThDsgn\ContaoMcpBundle\Tool\Support\Relations;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
 use ThDsgn\ContaoMcpBundle\Tool\ToolException;
 use ThDsgn\ContaoMcpBundle\Usage\Usage;
@@ -63,8 +61,6 @@ class RecordWriter
      */
     private array $postedKeys = [];
 
-    private string $dcaSwitchMethod = 'switchToCurrentRequest';
-
     public function __construct(
         private readonly Connection $connection,
         private readonly ContaoFramework $framework,
@@ -75,6 +71,8 @@ class RecordWriter
         private readonly UrlGeneratorInterface $router,
         private readonly LoggerInterface $logger,
         private readonly RequestStack $requestStack,
+        private readonly BackendRequestScope $backendScope,
+        private readonly Relations $relations,
         private readonly object|null $virtualFieldsHandler = null,
         private readonly UsageFinder|null $usageFinder = null,
     ) {
@@ -607,8 +605,38 @@ class RecordWriter
             throw $this->validationFailed($errors);
         }
 
+        $related = [];
+
+        foreach (array_keys($processed) as $field) {
+            if (null === $this->relations->relation($table, $field)) {
+                continue;
+            }
+
+            $csv = $this->schema->field($table, $field)['eval']['csv'] ?? null;
+            $csv = \is_string($csv) && '' !== $csv ? $csv : null;
+
+            $new = $processed[$field];
+            $new = \is_string($new) && null !== $csv ? explode($csv, $new) : StringUtil::deserialize($new, true);
+            $new = array_values(array_unique(array_filter(array_map('strval', $new), static fn (string $v): bool => '' !== $v)));
+
+            $old = $this->relations->values($table, $field, $row);
+
+            sort($new);
+            sort($old);
+
+            // Unchanged relations need no permission and are not written again
+            if ($new === $old) {
+                unset($processed[$field]);
+            } else {
+                $related[$field] = $this->relations->present($table, $field, $row);
+
+                // Without duplicates, the relation table does not allow them
+                $processed[$field] = null !== $csv ? implode($csv, $new) : serialize($new);
+            }
+        }
+
         foreach ($processed as $field => $value) {
-            if ($this->differs($row[$field] ?? null, $value) && !$this->guard->canEditField($table, $field)) {
+            if ((isset($related[$field]) || $this->differs($row[$field] ?? null, $value)) && !$this->guard->canEditField($table, $field)) {
                 throw new ToolException(ErrorCode::FieldNotAllowed, \sprintf('You may not edit the field "%s".', $field), 'Ask an administrator for the field permission ("allowed excluded fields") in your user group.');
             }
         }
@@ -618,6 +646,10 @@ class RecordWriter
         foreach ([...$processed, ...$implicit] as $field => $value) {
             $config = $this->schema->recordField($table, $field, $tentative) ?? [];
             $dc->setField($field, $row[$field] ?? null);
+
+            if (isset($related[$field])) {
+                $this->relations->clear($table, $field, $row);
+            }
 
             try {
                 foreach ($config['save_callback'] ?? [] as $callback) {
@@ -651,7 +683,7 @@ class RecordWriter
             throw $this->validationFailed($errors);
         }
 
-        if ([] === $submit && !$isNew) {
+        if ([] === $submit && [] === $related && !$isNew) {
             return [];
         }
 
@@ -711,6 +743,10 @@ class RecordWriter
                 'old' => $isNew ? null : $this->presenter->value($table, $field, $row[$field] ?? null),
                 'new' => $this->presenter->value($table, $field, $after[$field] ?? null),
             ];
+        }
+
+        foreach ($related as $field => $old) {
+            $changes[$field] = ['old' => $isNew ? null : $old, 'new' => $this->relations->present($table, $field, $after)];
         }
 
         if ($dryRun) {
@@ -1150,32 +1186,15 @@ class RecordWriter
     private function transactional(bool $dryRun, \Closure $operation): mixed
     {
         // DCA callbacks expect the back end form request: a POST request with the
-        // submitted values (Input::post()) and a session. MCP requests are stateless, so
-        // the writer runs in a separate request with a throwaway session.
-        $current = $this->requestStack->getCurrentRequest();
-
-        $request = Request::create(null !== $current ? $current->getSchemeAndHttpHost().'/contao' : '/contao', 'POST');
-        $request->attributes->set('_scope', 'backend');
-
-        $session = new Session(new MockArraySessionStorage());
-
-        foreach (['contao_backend' => '_contao_be_attributes', 'contao_frontend' => '_contao_fe_attributes'] as $name => $storageKey) {
-            $bag = new ArrayAttributeBag($storageKey);
-            $bag->setName($name);
-
-            $session->registerBag($bag);
-        }
-
-        $request->setSession($session);
-
-        $this->pushRequest($request);
+        // submitted values (Input::post()) and a session
+        $this->backendScope->push();
 
         // Inside a batch, the outer transaction decides about commit or rollback
         if ($this->depth > 0) {
             try {
                 return $operation();
             } finally {
-                $this->popRequest();
+                $this->backendScope->pop();
             }
         }
 
@@ -1190,55 +1209,12 @@ class RecordWriter
             throw $e;
         } finally {
             --$this->depth;
-            $this->popRequest();
+            $this->backendScope->pop();
         }
 
         $dryRun ? $this->connection->rollBack() : $this->connection->commit();
 
         return $result;
-    }
-
-    /**
-     * Contao 5.7+ keeps the DCA per request: switch it along with the form request,
-     * so callbacks with sub-requests (e.g. the record preview) find it again. The
-     * loaded DCAs are taken over into the form request.
-     */
-    private function pushRequest(Request $request): void
-    {
-        $this->requestStack->push($request);
-
-        if (!$this->hasDcaPerRequest()) {
-            return;
-        }
-
-        $dca = $GLOBALS['TL_DCA'] ?? [];
-
-        $this->switchDca();
-
-        $GLOBALS['TL_DCA'] = [...$dca, ...$GLOBALS['TL_DCA'] ?? []];
-    }
-
-    private function popRequest(): void
-    {
-        $this->requestStack->pop();
-
-        if ($this->hasDcaPerRequest()) {
-            $this->switchDca();
-        }
-    }
-
-    private function switchDca(): void
-    {
-        // Called by name through the adapter: the method does not exist in Contao 5.3
-        $this->framework->getAdapter(DcaLoader::class)->{$this->dcaSwitchMethod}();
-    }
-
-    /**
-     * Contao 5.3 has one global DCA, newer versions one per request.
-     */
-    private function hasDcaPerRequest(): bool
-    {
-        return \in_array($this->dcaSwitchMethod, get_class_methods(DcaLoader::class), true);
     }
 
     /**

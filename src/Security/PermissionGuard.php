@@ -22,10 +22,16 @@ use ThDsgn\ContaoMcpBundle\Tool\ToolException;
  */
 class PermissionGuard
 {
+    /**
+     * Tables whose voter (from an extension) reads the back end session.
+     */
+    private const SESSION_TABLES = ['tl_news_category'];
+
     public function __construct(
         private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly ContaoFramework $framework,
         private readonly DcaAdjustments|null $dcaAdjustments = null,
+        private readonly BackendRequestScope|null $backendScope = null,
     ) {
     }
 
@@ -60,7 +66,7 @@ class PermissionGuard
      */
     public function canRead(string $table, array $row): bool
     {
-        return $this->authorizationChecker->isGranted(ContaoCorePermissions::DC_PREFIX.$table, new ReadAction($table, $row));
+        return $this->vote($table, new ReadAction($table, $row));
     }
 
     /**
@@ -68,7 +74,7 @@ class PermissionGuard
      */
     public function canCreate(string $table, array $newRecord): bool
     {
-        return $this->authorizationChecker->isGranted(ContaoCorePermissions::DC_PREFIX.$table, new CreateAction($table, $newRecord));
+        return $this->vote($table, new CreateAction($table, $newRecord));
     }
 
     /**
@@ -77,7 +83,7 @@ class PermissionGuard
      */
     public function canUpdate(string $table, array $row, array|null $newValues = null): bool
     {
-        return $this->authorizationChecker->isGranted(ContaoCorePermissions::DC_PREFIX.$table, new UpdateAction($table, $row, $newValues));
+        return $this->vote($table, new UpdateAction($table, $row, $newValues));
     }
 
     /**
@@ -85,7 +91,7 @@ class PermissionGuard
      */
     public function canDelete(string $table, array $row): bool
     {
-        return $this->authorizationChecker->isGranted(ContaoCorePermissions::DC_PREFIX.$table, new DeleteAction($table, $row));
+        return $this->vote($table, new DeleteAction($table, $row));
     }
 
     /**
@@ -125,5 +131,12 @@ class PermissionGuard
     public function filterReadable(string $table, array $rows): array
     {
         return array_values(array_filter($rows, fn (array $row): bool => $this->canRead($table, $row)));
+    }
+
+    private function vote(string $table, CreateAction|DeleteAction|ReadAction|UpdateAction $action): bool
+    {
+        $vote = fn (): bool => $this->authorizationChecker->isGranted(ContaoCorePermissions::DC_PREFIX.$table, $action);
+
+        return null !== $this->backendScope && \in_array($table, self::SESSION_TABLES, true) ? $this->backendScope->run($vote) : $vote();
     }
 }

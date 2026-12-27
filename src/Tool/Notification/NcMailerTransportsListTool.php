@@ -7,16 +7,16 @@ namespace ThDsgn\ContaoMcpBundle\Tool\Notification;
 use Contao\CoreBundle\Mailer\AvailableTransports;
 use Mcp\Schema\ToolAnnotations;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
+use ThDsgn\ContaoMcpBundle\Tool\ExtensionToolInterface;
 use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
-use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
 
 /**
  * Mailer transports from the Symfony/Contao configuration (framework.mailer and
  * contao.mailer.transports), by name and sender only; DSNs carry credentials and
  * are never returned.
  */
-final class NcMailerTransportsListTool implements ToolInterface
+final class NcMailerTransportsListTool implements ExtensionToolInterface
 {
     public function __construct(
         private readonly Extensions $extensions,
@@ -48,6 +48,11 @@ final class NcMailerTransportsListTool implements ToolInterface
     public function isBaseTool(): bool
     {
         return false;
+    }
+
+    public function getRequiredExtension(): array
+    {
+        return ['bundle' => NotificationEntities::BUNDLE, 'package' => NotificationEntities::PACKAGE];
     }
 
     public function execute(array $arguments, ToolContext $context): array

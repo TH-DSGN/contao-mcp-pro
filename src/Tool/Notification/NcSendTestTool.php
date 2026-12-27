@@ -12,10 +12,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use ThDsgn\ContaoMcpBundle\Config\ConfigRepository;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
 use ThDsgn\ContaoMcpBundle\Tool\ErrorCode;
+use ThDsgn\ContaoMcpBundle\Tool\ExtensionToolInterface;
 use ThDsgn\ContaoMcpBundle\Tool\Support\Extensions;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
 use ThDsgn\ContaoMcpBundle\Tool\ToolException;
-use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
 
 /**
  * The only tool that sends e-mail: one notification, only to the test address of
@@ -23,7 +23,7 @@ use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
  * recipient of the e-mails sent meanwhile, so the configured recipients never
  * receive anything.
  */
-final class NcSendTestTool implements ToolInterface
+final class NcSendTestTool implements ExtensionToolInterface
 {
     public function __construct(
         private readonly Extensions $extensions,
@@ -70,6 +70,11 @@ final class NcSendTestTool implements ToolInterface
     public function isBaseTool(): bool
     {
         return false;
+    }
+
+    public function getRequiredExtension(): array
+    {
+        return ['bundle' => NotificationEntities::BUNDLE, 'package' => NotificationEntities::PACKAGE];
     }
 
     public function execute(array $arguments, ToolContext $context): array

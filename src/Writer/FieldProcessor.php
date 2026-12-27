@@ -13,6 +13,7 @@ use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use ThDsgn\ContaoMcpBundle\Security\PermissionGuard;
+use ThDsgn\ContaoMcpBundle\Tool\Support\Relations;
 
 /**
  * Validates one field value with the back end widget of the field (mandatory,
@@ -37,6 +38,7 @@ class FieldProcessor
         private readonly PermissionGuard $guard,
         private readonly InputEncoder $encoder,
         private readonly RequestStack $requestStack,
+        private readonly Relations|null $relations = null,
     ) {
     }
 
@@ -62,6 +64,11 @@ class FieldProcessor
             $this->validateRows($widget, $field, $raw);
         } else {
             $raw = $this->toPost($config, $input, $currentValue);
+
+            if (\is_string($raw) && \in_array($config['inputType'] ?? null, self::PICKERS, true)) {
+                $this->checkRelated($table, $field, $raw, $dc->recordId());
+            }
+
             $post = $this->encoder->encode($widget, $raw);
 
             $widget->setInputCallback(static fn (): mixed => $post);
@@ -195,6 +202,8 @@ class FieldProcessor
 
         // codefog/tags-bundle: comma-separated tag IDs or names of new tags
         if ('cfgTags' === $inputType && \is_array($input)) {
+            $input = array_map(self::relatedId(...), isset($input['id']) ? [$input] : $input);
+
             foreach ($input as $tag) {
                 if (!\is_scalar($tag) || str_contains((string) $tag, ',')) {
                     throw new FieldError('Expects a list of tag IDs or new tag names without commas.');
@@ -327,7 +336,7 @@ class FieldProcessor
     private function pickerIds(mixed $input, bool $multiple): string
     {
         $ids = match (true) {
-            \is_array($input) => array_values($input),
+            \is_array($input) => array_map(self::relatedId(...), isset($input['id']) ? [$input] : array_values($input)),
             \is_string($input) => '' === trim($input) ? [] : array_map(trim(...), explode(',', $input)),
             default => [$input],
         };
@@ -343,6 +352,44 @@ class FieldProcessor
         }
 
         return implode(',', $ids);
+    }
+
+    /**
+     * Newly related records must exist and be visible to the user, like in the picker.
+     *
+     * @throws FieldError
+     */
+    private function checkRelated(string $table, string $field, string $ids, int $recordId): void
+    {
+        $relation = $this->relations?->relation($table, $field);
+
+        if (null === $relation || '' === $ids || 'id' !== $relation['reference'] || 'id' !== $relation['field']) {
+            return;
+        }
+
+        $new = array_diff(explode(',', $ids), $this->relations->values($table, $field, ['id' => $recordId]));
+
+        if ([] === $new) {
+            return;
+        }
+
+        $this->guard->loadDca($relation['related_table']);
+
+        foreach ($new as $id) {
+            $row = $this->connection->fetchAssociative(\sprintf('SELECT * FROM %s WHERE id = ?', $this->connection->quoteIdentifier($relation['related_table'])), [(int) $id]);
+
+            if (false === $row || !$this->guard->canRead($relation['related_table'], $row)) {
+                throw new FieldError(\sprintf('Record %d of "%s" does not exist or is not visible to you.', (int) $id, $relation['related_table']));
+            }
+        }
+    }
+
+    /**
+     * Related records are read as {id, title}; accept them like that as well.
+     */
+    private static function relatedId(mixed $value): mixed
+    {
+        return \is_array($value) && isset($value['id']) ? $value['id'] : $value;
     }
 
     /**

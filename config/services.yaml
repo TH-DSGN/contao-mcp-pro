@@ -78,6 +78,10 @@ services:
         arguments:
             $sections: !tagged_iterator contao_mcp.smoke_section
 
+    ThDsgn\ContaoMcpBundle\Tool\Support\Relations:
+        arguments:
+            $manager: '@?Codefog\HasteBundle\DcaRelationsManager'
+
     ThDsgn\ContaoMcpBundle\Tool\Support\RecordPresenter:
         arguments:
             $virtualFieldsHandler: '@?contao.data_container.virtual_fields_handler'

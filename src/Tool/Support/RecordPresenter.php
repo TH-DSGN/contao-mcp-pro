@@ -27,6 +27,7 @@ class RecordPresenter
         private readonly DcaSchema $schema,
         private readonly object|null $virtualFieldsHandler = null,
         private readonly InputEncoder|null $encoder = null,
+        private readonly Relations|null $relations = null,
     ) {
     }
 
@@ -38,6 +39,12 @@ class RecordPresenter
     public function present(string $table, array $row): array
     {
         $row = $this->expandVirtualFields($table, $row);
+        $relations = $this->relations?->fields($table) ?? [];
+
+        foreach ($relations as $name) {
+            $row[$name] = $this->relations->present($table, $name, $row);
+        }
+
         $names = $this->schema->relevantFields($table, $row);
         $record = [];
 
@@ -45,7 +52,7 @@ class RecordPresenter
             $record[$name] = $this->value($table, $name, $row[$name] ?? null);
         }
 
-        return [$record, $this->schema->untrustedFields($table, $names)];
+        return [$record, array_values(array_unique([...$this->schema->untrustedFields($table, $names), ...array_intersect($relations, $names)]))];
     }
 
     /**
