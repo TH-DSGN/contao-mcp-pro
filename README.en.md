@@ -133,11 +133,25 @@ sources.
 The tools for [Notification Center](https://github.com/terminal42/contao-notification_center)
 (2.0 or later), [Leads](https://github.com/terminal42/contao-leads),
 [RockSolid Custom Elements](https://github.com/madeyourday/contao-rocksolid-custom-elements),
-[ChangeLanguage](https://github.com/terminal42/contao-changelanguage) and
-[news categories](https://github.com/codefog/contao-news_categories) are only
+[ChangeLanguage](https://github.com/terminal42/contao-changelanguage),
+[news categories](https://github.com/codefog/contao-news_categories),
+[nodes](https://github.com/terminal42/contao-node),
+[RockSolid Slider](https://github.com/madeyourday/contao-rocksolid-slider) and
+[RockSolid Columns](https://github.com/madeyourday/contao-rocksolid-columns) are only
 listed if the package is installed. A direct call without it returns
 `extension_not_available` and names the package. Notification Center, URL
-rewrites, Leads and news categories do not support Contao 6.0 yet.
+rewrites, Leads, news categories and nodes do not support Contao 6.0 yet.
+
+- **Nodes:** create, change, move and delete reusable content blocks and
+  folders (`node_*`). The `content_*` tools maintain their content with
+  `parent_table: tl_node`.
+- **Sliders:** sliders made of pictures or of single slides (`slider_*`,
+  `slide_*`); content of a slide with `parent_table: tl_rocksolid_slide`. The
+  slider permissions of the users apply; fields of the licensed slider version
+  are locked without a license.
+- **Columns:** `columns_create` creates a multi-column area with its content
+  and sets the start and stop elements itself. The other tools prevent
+  duplicate stop elements and warn about incomplete columns.
 
 - **News categories:** create, change, move and delete them; `news_get` shows
   categories and tags, `news_update` assigns them.

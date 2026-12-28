@@ -6,6 +6,22 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+### Added
+
+- Nodes (`terminal42/contao-node`): `node_list`, `node_get`, `node_create`,
+  `node_update`, `node_move`, `node_delete`; content elements of nodes with the
+  `content_*` tools (`tl_node`). The usage check finds node elements, modules
+  and the insert tags `insert_node` and `insert_nodes`.
+- RockSolid Slider: `slider_*` and `slide_*` tools, content elements of slides
+  (`tl_rocksolid_slide`). The slider permissions of users and groups apply, and
+  fields of the licensed version are not available without a license.
+- RockSolid Columns: `columns_create` creates a complete multi-column area.
+  `content_create` and `content_create_tree` no longer duplicate the stop
+  elements the extension adds, and `content_update`, `content_move` and
+  `content_delete` warn about incomplete columns.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

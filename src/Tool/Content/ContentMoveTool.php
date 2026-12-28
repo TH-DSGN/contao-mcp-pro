@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThDsgn\ContaoMcpBundle\Tool\Content;
 
 use Mcp\Schema\ToolAnnotations;
+use ThDsgn\ContaoMcpBundle\Tool\Columns\ColumnWrappers;
 use ThDsgn\ContaoMcpBundle\Tool\Support\WriteSchema;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
 use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
@@ -15,6 +16,7 @@ final class ContentMoveTool implements ToolInterface
     public function __construct(
         private readonly ContentFields $content,
         private readonly RecordWriter $writer,
+        private readonly ColumnWrappers|null $columns = null,
     ) {
     }
 
@@ -25,7 +27,7 @@ final class ContentMoveTool implements ToolInterface
 
     public function getDescription(): string
     {
-        return 'Moves a content element to another position and/or parent (article, news item, event or parent element). Find IDs with content_list.';
+        return 'Moves a content element to another position and/or parent (article, news item, event, parent element, node or slide). Find IDs with content_list.';
     }
 
     public function getInputSchema(): array
@@ -65,6 +67,24 @@ final class ContentMoveTool implements ToolInterface
             $core = ['pid' => $pid, 'ptable' => $ptable];
         }
 
-        return WriteSchema::response($this->writer->move('tl_content', $id, $core, $context, (bool) ($arguments['dry_run'] ?? false), WriteSchema::positionArgument($arguments)));
+        $dryRun = (bool) ($arguments['dry_run'] ?? false);
+        $position = WriteSchema::positionArgument($arguments);
+        $move = fn (): array => WriteSchema::response($this->writer->move('tl_content', $id, $core, $context, $dryRun, $position));
+
+        $columns = $this->columns;
+
+        if (!$columns?->isWrapper((string) $row['type'])) {
+            return $move();
+        }
+
+        return $this->writer->batch(
+            $dryRun,
+            static function () use ($move, $row, $core, $columns): array {
+                $response = $move();
+                $problem = $columns->problem((string) $row['ptable'], (int) $row['pid']) ?? $columns->problem((string) ($core['ptable'] ?? $row['ptable']), (int) ($core['pid'] ?? $row['pid']));
+
+                return null === $problem ? $response : [...$response, 'warning' => \sprintf('Columns incomplete after this: %s. Also move the matching start or stop element.', $problem)];
+            },
+        );
     }
 }

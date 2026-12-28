@@ -29,7 +29,7 @@ class ContentFields
         'singleSRC' => ['type' => 'string', 'description' => 'Image or file as UUID or path.'],
     ];
 
-    public const PARENT_TABLE = ['type' => 'string', 'enum' => ContentParents::TABLES, 'default' => 'tl_article', 'description' => 'Parent table: article (default), news item, event or a parent element (nested elements).'];
+    public const PARENT_TABLE = ['type' => 'string', 'enum' => ContentParents::TABLES, 'default' => 'tl_article', 'description' => 'Parent table: article (default), news item, event, parent element (nested elements), node or slide.'];
 
     public function __construct(
         private readonly Connection $connection,
@@ -81,7 +81,7 @@ class ContentFields
         $pid = (int) ($arguments['parent_id'] ?? 0);
 
         $this->parents->prepare($ptable);
-        $this->parents->fetchReadable($ptable, $pid);
+        $this->parents->requireContentType($ptable, $this->parents->fetchReadable($ptable, $pid));
 
         return [$ptable, $pid];
     }

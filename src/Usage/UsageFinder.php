@@ -58,7 +58,15 @@ class UsageFinder implements ResetInterface
      */
     private const EXTRA_REFERENCES = [
         'tl_form' => ['nc_notification' => ['tl_nc_notification', 'ids']],
+        'tl_content' => [
+            'nodes' => ['tl_node', 'ids'],
+            'rsts_id' => ['tl_rocksolid_slider', 'ids'],
+            'rsts_import_settings_from' => ['tl_module', 'ids'],
+        ],
         'tl_module' => [
+            'nodes' => ['tl_node', 'ids'],
+            'rsts_id' => ['tl_rocksolid_slider', 'ids'],
+            'rsts_import_settings_from' => ['tl_module', 'ids'],
             'nc_notification' => ['tl_nc_notification', 'ids'],
             'nc_activation_notification' => ['tl_nc_notification', 'ids'],
         ],
@@ -77,8 +85,14 @@ class UsageFinder implements ResetInterface
         'tl_news' => ['news', 'news_url', 'news_title', 'news_open', 'news_teaser'],
         'tl_calendar_events' => ['event', 'event_url', 'event_title', 'event_open', 'event_teaser'],
         'tl_faq' => ['faq', 'faq_url', 'faq_title', 'faq_open'],
+        'tl_node' => self::LIST_INSERT_TAGS,
         'tl_files' => ['file', 'image', 'picture', 'figure'],
     ];
+
+    /**
+     * Insert tags that take a comma-separated list.
+     */
+    private const LIST_INSERT_TAGS = ['insert_node', 'insert_nodes'];
 
     private const TEXT_INPUT_TYPES = ['text', 'textarea', 'listWizard', 'tableWizard'];
 
@@ -510,7 +524,8 @@ class UsageFinder implements ResetInterface
 
             foreach ($needles as $needle) {
                 $conditions[] = \sprintf("%s LIKE ? ESCAPE '!'", $column);
-                $parameters[] = '%'.self::escapeLike((string) $needle).'%';
+                [$prefix, $value] = self::splitListTag((string) $needle) ?? [(string) $needle, null];
+                $parameters[] = '%'.self::escapeLike($prefix).'%'.(null === $value ? '' : self::escapeLike($value).'%');
             }
 
             foreach ($this->connection->fetchAllAssociative(\sprintf('SELECT * FROM %s WHERE %s', $table, implode(' OR ', $conditions)), $parameters) as $row) {
@@ -526,12 +541,34 @@ class UsageFinder implements ResetInterface
     }
 
     /**
+     * "{{insert_nodes::5" => ["{{insert_nodes::", "5"], null for other needles.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private static function splitListTag(string $needle): array|null
+    {
+        foreach (self::LIST_INSERT_TAGS as $tag) {
+            $prefix = '{{'.$tag.'::';
+
+            if (str_starts_with($needle, $prefix)) {
+                return [$prefix, substr($needle, \strlen($prefix))];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Whether the text contains the needle as a whole reference: an insert tag argument
      * ends with "}}", "|" or "::"; a path is not followed by more path characters.
      */
     public static function containsReference(string $text, string $needle, bool $paths): bool
     {
         $quoted = preg_quote($needle, '/');
+
+        if (null !== $list = self::splitListTag($needle)) {
+            return 1 === preg_match('/'.preg_quote($list[0], '/').'(?:[^}|:]*,)?\s*'.preg_quote($list[1], '/').'\s*(?:}}|\||::|,)/', $text);
+        }
 
         if (str_starts_with($needle, '{{')) {
             return 1 === preg_match('/'.$quoted.'(?:}}|\||::)/', $text);

@@ -41,7 +41,7 @@ abstract class EntityGetTool extends AbstractEntityTool
 
             // "calendar_id" => "calendar"
             $key = preg_replace('/_id$/', '', (string) $definition->parentArgument) ?? 'parent';
-            $record[$key] = false === $parent ? null : ['id' => (int) $parent['id'], 'title' => (string) ($parent['title'] ?? '')];
+            $record[$key] = false === $parent ? null : ['id' => (int) $parent['id'], 'title' => (string) ($parent['title'] ?? $parent['name'] ?? '')];
             $untrusted[] = $key;
         }
 

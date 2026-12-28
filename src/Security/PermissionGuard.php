@@ -27,11 +27,15 @@ class PermissionGuard
      */
     private const SESSION_TABLES = ['tl_news_category'];
 
+    /**
+     * @param iterable<RecordAccessInterface> $recordAccess
+     */
     public function __construct(
         private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly ContaoFramework $framework,
         private readonly DcaAdjustments|null $dcaAdjustments = null,
         private readonly BackendRequestScope|null $backendScope = null,
+        private readonly iterable $recordAccess = [],
     ) {
     }
 
@@ -137,6 +141,18 @@ class PermissionGuard
     {
         $vote = fn (): bool => $this->authorizationChecker->isGranted(ContaoCorePermissions::DC_PREFIX.$table, $action);
 
-        return null !== $this->backendScope && \in_array($table, self::SESSION_TABLES, true) ? $this->backendScope->run($vote) : $vote();
+        $granted = null !== $this->backendScope && \in_array($table, self::SESSION_TABLES, true) ? $this->backendScope->run($vote) : $vote();
+
+        if (!$granted) {
+            return false;
+        }
+
+        foreach ($this->recordAccess as $access) {
+            if ($access->isDenied($table, $action)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

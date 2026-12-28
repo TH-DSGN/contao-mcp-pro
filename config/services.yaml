@@ -21,6 +21,8 @@ services:
             tags: ['contao_mcp.smoke_section']
         ThDsgn\ContaoMcpBundle\Security\DcaAdjusterInterface:
             tags: ['contao_mcp.dca_adjuster']
+        ThDsgn\ContaoMcpBundle\Security\RecordAccessInterface:
+            tags: ['contao_mcp.record_access']
 
     ThDsgn\ContaoMcpBundle\:
         resource: '../src/'
@@ -119,3 +121,11 @@ services:
     ThDsgn\ContaoMcpBundle\Security\DcaAdjustments:
         arguments:
             $adjusters: !tagged_iterator contao_mcp.dca_adjuster
+
+    ThDsgn\ContaoMcpBundle\Security\PermissionGuard:
+        arguments:
+            $recordAccess: !tagged_iterator contao_mcp.record_access
+
+    ThDsgn\ContaoMcpBundle\Tool\Slider\SliderDcaAdjuster:
+        arguments:
+            $imageExtensions: '%contao.image.valid_extensions%'

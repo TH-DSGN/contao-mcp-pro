@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThDsgn\ContaoMcpBundle\Tool\Content;
 
 use Mcp\Schema\ToolAnnotations;
+use ThDsgn\ContaoMcpBundle\Tool\Columns\ColumnWrappers;
 use ThDsgn\ContaoMcpBundle\Tool\Support\WriteSchema;
 use ThDsgn\ContaoMcpBundle\Tool\ToolContext;
 use ThDsgn\ContaoMcpBundle\Tool\ToolInterface;
@@ -15,6 +16,7 @@ final class ContentDeleteTool implements ToolInterface
     public function __construct(
         private readonly ContentFields $content,
         private readonly RecordWriter $writer,
+        private readonly ColumnWrappers|null $columns = null,
     ) {
     }
 
@@ -55,8 +57,11 @@ final class ContentDeleteTool implements ToolInterface
     public function execute(array $arguments, ToolContext $context): array
     {
         $id = (int) ($arguments['id'] ?? 0);
-        $this->content->fetch($id);
+        $row = $this->content->fetch($id);
+        $problem = $this->columns?->isWrapper((string) $row['type']) ? $this->columns->problem((string) $row['ptable'], (int) $row['pid'], $id) : null;
 
-        return WriteSchema::response($this->writer->delete('tl_content', $id, $context, (bool) ($arguments['dry_run'] ?? false), (bool) ($arguments['ignore_references'] ?? false)));
+        $response = WriteSchema::response($this->writer->delete('tl_content', $id, $context, (bool) ($arguments['dry_run'] ?? false), (bool) ($arguments['ignore_references'] ?? false)));
+
+        return null === $problem ? $response : [...$response, 'warning' => \sprintf('Columns incomplete after this: %s. Also delete the matching start or stop element.', $problem)];
     }
 }

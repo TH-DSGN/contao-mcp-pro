@@ -53,6 +53,9 @@
         "terminal42/contao-url-rewrite": "Redirect tools",
         "terminal42/contao-leads": "Read-only form submission tools",
         "madeyourday/contao-rocksolid-custom-elements": "RSCE tools",
+        "madeyourday/contao-rocksolid-columns": "Column tool",
+        "madeyourday/contao-rocksolid-slider": "Slider and slide tools",
+        "terminal42/contao-node": "Node tools",
         "terminal42/contao-changelanguage": "Language link tools"
     },
     "conflict": {
