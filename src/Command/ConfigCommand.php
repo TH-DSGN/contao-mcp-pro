@@ -29,6 +29,7 @@ final class ConfigCommand extends Command
             ->addOption('auth-mode', null, InputOption::VALUE_REQUIRED, 'oauth, token or none')
             ->addOption('none-mode-user', null, InputOption::VALUE_REQUIRED, 'Back end user for auth mode "none" (loopback only)')
             ->addOption('lazy-mode', null, InputOption::VALUE_REQUIRED, 'on or off: list only base tools and find the others with tools_search')
+            ->addOption('order-customer-data', null, InputOption::VALUE_REQUIRED, 'on or off: show names, addresses and notes of customers in Isotope orders')
             ->addOption('save', null, InputOption::VALUE_NONE, 'Save the configuration and open the endpoint')
         ;
     }
@@ -57,16 +58,20 @@ final class ConfigCommand extends Command
             $changes['auth_mode'] = $mode->value;
         }
 
-        if (null !== $input->getOption('lazy-mode')) {
-            $lazy = strtolower((string) $input->getOption('lazy-mode'));
+        foreach (['lazy-mode' => 'lazy_mode', 'order-customer-data' => 'order_customer_data'] as $option => $key) {
+            if (null === $input->getOption($option)) {
+                continue;
+            }
 
-            if (!\in_array($lazy, ['on', 'off'], true)) {
-                $io->error('Use --lazy-mode=on or --lazy-mode=off.');
+            $switch = strtolower((string) $input->getOption($option));
+
+            if (!\in_array($switch, ['on', 'off'], true)) {
+                $io->error(\sprintf('Use --%1$s=on or --%1$s=off.', $option));
 
                 return Command::FAILURE;
             }
 
-            $changes['lazy_mode'] = 'on' === $lazy;
+            $changes[$key] = 'on' === $switch;
         }
 
         if ($input->getOption('save')) {

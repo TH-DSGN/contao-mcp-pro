@@ -8,9 +8,10 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
- * Many-to-many fields of codefog/contao-haste, e.g. the categories and tags of a
- * news item. They have no column of their own: the values are in a relation
- * table, written by the save callback of haste.
+ * Many-to-many fields, e.g. the categories and tags of a news item
+ * (codefog/contao-haste) or fields a DCA adjuster describes under
+ * DcaSchema::RELATION. They have no column of their own: the values are in a
+ * relation table, written by the save callback of the extension.
  */
 class Relations
 {
@@ -33,25 +34,25 @@ class Relations
      */
     public function fields(string $table): array
     {
-        if (null === $this->manager) {
-            return [];
-        }
-
         return array_values(array_filter(array_map('strval', array_keys($this->schema->fields($table))), fn (string $field): bool => null !== $this->relation($table, $field)));
     }
 
     /**
-     * @return array{table: string, reference: string, reference_field: string, related_table: string, related_field: string, field: string}|null
+     * @return array{table: string, reference: string, reference_field: string, related_table: string, related_field: string, field: string, order?: string}|null
      */
     public function relation(string $table, string $field): array|null
     {
         $config = $this->schema->field($table, $field) ?? [];
 
-        if (null === $this->manager || isset($config['sql']) || 'haste-ManyToMany' !== ($config['relation']['type'] ?? null) || !method_exists($this->manager, 'getRelation')) {
-            return null;
-        }
+        $relation = $config[DcaSchema::RELATION] ?? null;
 
-        $relation = $this->manager->getRelation($table, $field);
+        if (null === $relation) {
+            if (null === $this->manager || isset($config['sql']) || 'haste-ManyToMany' !== ($config['relation']['type'] ?? null) || !method_exists($this->manager, 'getRelation')) {
+                return null;
+            }
+
+            $relation = $this->manager->getRelation($table, $field);
+        }
 
         if (!\is_array($relation)) {
             return null;
@@ -67,7 +68,20 @@ class Relations
             $result[$key] = $relation[$key];
         }
 
+        // Only described by DCA adjusters
+        if (isset($config[DcaSchema::RELATION]) && \is_string($relation['order'] ?? null)) {
+            $result['order'] = $relation['order'];
+        }
+
         return $result;
+    }
+
+    /**
+     * The order of the values matters and is stored.
+     */
+    public function isOrdered(string $table, string $field): bool
+    {
+        return isset($this->relation($table, $field)['order']);
     }
 
     /**
@@ -90,7 +104,7 @@ class Relations
         return array_map(
             'strval',
             $this->connection->fetchFirstColumn(
-                \sprintf('SELECT %s FROM %s WHERE %s = ? ORDER BY %s', $related, $this->connection->quoteIdentifier($relation['table']), $this->connection->quoteIdentifier($relation['reference_field']), $related),
+                \sprintf('SELECT %s FROM %s WHERE %s = ? ORDER BY %s', $related, $this->connection->quoteIdentifier($relation['table']), $this->connection->quoteIdentifier($relation['reference_field']), isset($relation['order']) ? $this->connection->quoteIdentifier($relation['order']) : $related),
                 [$row[$relation['reference']]],
             ),
         );
@@ -137,6 +151,11 @@ class Relations
     public function clear(string $table, string $field, array $row): void
     {
         $relation = $this->relation($table, $field);
+
+        // The callbacks of other extensions compare the old and new values themselves
+        if (isset($this->schema->field($table, $field)[DcaSchema::RELATION])) {
+            return;
+        }
 
         if (null !== $relation && isset($row[$relation['reference']])) {
             $this->connection->delete($relation['table'], [$relation['reference_field'] => $row[$relation['reference']]]);

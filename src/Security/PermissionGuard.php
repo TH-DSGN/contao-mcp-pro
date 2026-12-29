@@ -13,6 +13,9 @@ use Contao\CoreBundle\Security\DataContainer\ReadAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\DataContainer;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Authorization\Voter\TraceableVoter;
+use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
+use Symfony\Contracts\Service\ResetInterface;
 use ThDsgn\ContaoMcpBundle\Tool\ErrorCode;
 use ThDsgn\ContaoMcpBundle\Tool\ToolException;
 
@@ -28,7 +31,13 @@ class PermissionGuard
     private const SESSION_TABLES = ['tl_news_category'];
 
     /**
+     * Tables whose voters (from an extension) remember the allowed records.
+     */
+    private const CACHED_TABLES = ['tl_iso_product'];
+
+    /**
      * @param iterable<RecordAccessInterface> $recordAccess
+     * @param iterable<VoterInterface>        $voters
      */
     public function __construct(
         private readonly AuthorizationCheckerInterface $authorizationChecker,
@@ -36,7 +45,29 @@ class PermissionGuard
         private readonly DcaAdjustments|null $dcaAdjustments = null,
         private readonly BackendRequestScope|null $backendScope = null,
         private readonly iterable $recordAccess = [],
+        private readonly iterable $voters = [],
     ) {
+    }
+
+    /**
+     * Voters that remember the allowed records do not know a record that was created
+     * after their first decision.
+     */
+    public function forgetDecisions(string $table): void
+    {
+        if (!\in_array($table, self::CACHED_TABLES, true)) {
+            return;
+        }
+
+        foreach ($this->voters as $voter) {
+            if ($voter instanceof TraceableVoter) {
+                $voter = $voter->getDecoratedVoter();
+            }
+
+            if ($voter instanceof ResetInterface) {
+                $voter->reset();
+            }
+        }
     }
 
     /**

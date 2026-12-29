@@ -6,6 +6,25 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
+### Added
+
+- Isotope eCommerce 3 (`isotope/isotope-core`, Contao 5.7.4 or later):
+  `product_list`, `product_get`, `product_create`, `product_update`,
+  `product_delete`, `product_variant_list`, `product_variant_create`,
+  `product_type_list` and `product_type_get`, with categories, images, prices
+  and tiered prices. Product types limit the available fields; the product type
+  permissions of users and groups apply. New products are not published unless
+  requested, and products that were ordered cannot be deleted.
+- Read-only Isotope orders: `order_list`, `order_get` and `order_statistics`.
+  Customer data is hidden unless an administrator enables it (back end or
+  `contao:mcp:config --order-customer-data=on`); payment data is never returned.
+- Versions of Isotope payment methods and shop configurations are not available
+  via MCP, they may contain credentials and bank details.
+- `site_info` also lists Isotope, news categories, nodes, RockSolid Slider and
+  RockSolid Columns.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added

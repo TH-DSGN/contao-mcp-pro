@@ -101,6 +101,11 @@ class RecordPresenter
         $eval = \is_array($config['eval'] ?? null) ? $config['eval'] : [];
         $inputType = $config['inputType'] ?? null;
 
+        // Fields with a storage format of their own (set by a DCA adjuster)
+        if (($eval['mcpPresent'] ?? null) instanceof \Closure) {
+            return $eval['mcpPresent'](StringUtil::deserialize($value));
+        }
+
         if ('checkbox' === $inputType && !($eval['multiple'] ?? false)) {
             return (bool) $value;
         }

@@ -119,8 +119,9 @@ class RecordWriter
 
                 $this->connection->insert($table, $this->quoteKeys($this->combineVirtual($table, $set)), $this->types($table, $set));
                 $id = (int) $this->connection->lastInsertId();
+                $this->guard->forgetDecisions($table);
                 $row = $this->fetch($table, $id);
-                $dc = new McpDataContainer($table, $id, $row);
+                $dc = McpDataContainer::forTable($table, $id, $row);
 
                 $this->rememberNewRecord($table, $id);
 
@@ -234,7 +235,7 @@ class RecordWriter
                         throw new ToolException(ErrorCode::InternalError, \sprintf('Version %d could not be restored.', $version), 'See the Contao system log.', previous: $e);
                     }
 
-                    $this->invalidate(new McpDataContainer($table, $id, $row), $row);
+                    $this->invalidate(McpDataContainer::forTable($table, $id, $row), $row);
                 }
 
                 return new WriteResult($table, $id, 'restore_version', $dryRun, $changes, record: $this->fetch($table, $id));
@@ -294,8 +295,8 @@ class RecordWriter
 
                 if (!$dryRun && [] !== $changes) {
                     // Old and new parent
-                    $this->invalidate(new McpDataContainer($table, $id, $row), $row);
-                    $this->invalidate(new McpDataContainer($table, $id, $this->fetch($table, $id)), $this->fetch($table, $id));
+                    $this->invalidate(McpDataContainer::forTable($table, $id, $row), $row);
+                    $this->invalidate(McpDataContainer::forTable($table, $id, $this->fetch($table, $id)), $this->fetch($table, $id));
                     $this->log(\sprintf('Record "%s.id=%d" has been moved', $table, $id), $context);
                 }
 
@@ -468,7 +469,7 @@ class RecordWriter
 
                 // Contao passes the insert ID as string
                 $undoId = (string) $this->connection->lastInsertId();
-                $dc = new McpDataContainer($table, $id, $row);
+                $dc = McpDataContainer::forTable($table, $id, $row);
 
                 foreach ($GLOBALS['TL_DCA'][$table]['config']['ondelete_callback'] ?? [] as $callback) {
                     $this->call($callback, [$dc, $undoId]);
@@ -529,7 +530,7 @@ class RecordWriter
     private function apply(string $table, array $row, array $values, ToolContext $context, bool $dryRun, bool $isNew): array
     {
         $id = (int) $row['id'];
-        $dc = new McpDataContainer($table, $id, $row);
+        $dc = McpDataContainer::forTable($table, $id, $row);
         $tentative = $this->tentativeRow($table, $row, $values);
         $palette = $this->schema->paletteFields($table, $tentative, $dc);
 
@@ -621,8 +622,10 @@ class RecordWriter
 
             $old = $this->relations->values($table, $field, $row);
 
-            sort($new);
-            sort($old);
+            if (!$this->relations->isOrdered($table, $field)) {
+                sort($new);
+                sort($old);
+            }
 
             // Unchanged relations need no permission and are not written again
             if ($new === $old) {
@@ -826,7 +829,7 @@ class RecordWriter
      *
      * @param array<string, mixed> $config
      */
-    private function isMandatory(string $table, string $field, array $config, mixed $current, McpDataContainer $dc): bool
+    private function isMandatory(string $table, string $field, array $config, mixed $current, DataContainer&WriterDataContainerInterface $dc): bool
     {
         if (empty($config['attributes_callback'])) {
             return true;
@@ -869,7 +872,7 @@ class RecordWriter
             $default = $config['default'];
 
             if ($default instanceof \Closure) {
-                $default = $default(new McpDataContainer($table, 0));
+                $default = $default(McpDataContainer::forTable($table, 0));
             }
 
             $set[$field] = \is_array($default) ? serialize($default) : $default;
@@ -1093,7 +1096,7 @@ class RecordWriter
     /**
      * @param array<string, mixed> $row
      */
-    private function invalidate(McpDataContainer $dc, array $row): void
+    private function invalidate(DataContainer&WriterDataContainerInterface $dc, array $row): void
     {
         $table = $dc->table;
 

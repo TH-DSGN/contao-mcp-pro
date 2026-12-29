@@ -207,6 +207,7 @@ class McpServerBackend
                     'auth_mode' => (string) $post->get('auth_mode'),
                     'none_mode_user' => trim((string) $post->get('none_mode_user')),
                     'lazy_mode' => '1' === $post->get('lazy_mode'),
+                    'order_customer_data' => '1' === $post->get('order_customer_data'),
                     'test_email' => trim((string) $post->get('test_email')),
                 ])
             ;

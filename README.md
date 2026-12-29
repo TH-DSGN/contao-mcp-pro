@@ -48,6 +48,7 @@ vendor/bin/contao-console contao:mcp:config --backend-url=https://www.example.co
 | Pfad (`--path`) | Pfad des Endpunkts, Standard `/mcp`. Nach einer Änderung im prod-Modus den Symfony-Cache leeren. |
 | Anmeldung (`--auth-mode`) | `oauth` (OAuth 2.1 und API-Tokens, empfohlen), `token` (nur API-Tokens) oder `none` (nur lokale Entwicklung, nur Loopback). |
 | Lazy Mode (`--lazy-mode=on`) | `tools/list` zeigt nur die Basis-Tools und `tools_search`, `tool_describe`, `tool_call`. Der Client sucht die übrigen Tools bei Bedarf. Spart Kontext bei Clients mit vielen Tools. Abgeschaltete Tools bleiben auch so unerreichbar. |
+| Kundendaten in Bestellungen (`--order-customer-data=on`) | Nur für Isotope: Namen, Adressen, E-Mail-Adressen und Notizen von Kunden in `order_get` anzeigen. Standard: aus. Zahlungsdaten werden nie ausgegeben. |
 
 Die Konfiguration liegt in `var/mcp/config.json`, die OAuth-Schlüssel in
 `var/mcp/oauth-keys.json` (Dateirechte 0600, werden beim ersten Bedarf
@@ -142,15 +143,16 @@ Weiterleitungen auf sich selbst und doppelte Quellpfade.
 Die Tools für [Notification Center](https://github.com/terminal42/contao-notification_center)
 (ab 2.0), [Leads](https://github.com/terminal42/contao-leads),
 [RockSolid Custom Elements](https://github.com/madeyourday/contao-rocksolid-custom-elements),
-[ChangeLanguage](https://github.com/terminal42/contao-changelanguage)
+[ChangeLanguage](https://github.com/terminal42/contao-changelanguage),
 die [News-Kategorien](https://github.com/codefog/contao-news_categories),
 [Nodes](https://github.com/terminal42/contao-node),
-[RockSolid Slider](https://github.com/madeyourday/contao-rocksolid-slider) und
-[RockSolid Columns](https://github.com/madeyourday/contao-rocksolid-columns)
+[RockSolid Slider](https://github.com/madeyourday/contao-rocksolid-slider),
+[RockSolid Columns](https://github.com/madeyourday/contao-rocksolid-columns) und
+[Isotope eCommerce](https://github.com/isotope/core) (3.x, ab Contao 5.7.4)
 erscheinen nur, wenn das jeweilige Paket installiert ist. Ein direkter Aufruf
 ohne Paket antwortet mit `extension_not_available` und nennt es. Notification
-Center, URL-Rewrite, Leads, News-Kategorien und Nodes unterstützen Contao 6.0
-noch nicht.
+Center, URL-Rewrite, Leads, News-Kategorien, Nodes und Isotope unterstützen
+Contao 6.0 noch nicht.
 
 - **Nodes:** wiederverwendbare Inhaltsblöcke und Ordner anlegen, ändern,
   verschieben und löschen (`node_*`). Ihre Inhalte pflegen die
@@ -162,7 +164,14 @@ noch nicht.
 - **Spalten:** `columns_create` legt einen mehrspaltigen Bereich samt Inhalt
   an und setzt Start- und Stopp-Elemente selbst. Die anderen Tools verhindern
   doppelte Stopp-Elemente und warnen vor unvollständigen Spalten.
-
+- **Shop (Isotope):** Produkte und Varianten anlegen, ändern und löschen
+  (`product_*`), mit Kategorien, Bildern, Preisen und Staffelpreisen.
+  `product_type_get` nennt die Felder eines Produkttyps. Es gelten die
+  erlaubten Produkttypen der Benutzer. Neue Produkte bleiben unveröffentlicht,
+  bestellte Produkte lassen sich nicht löschen.
+- **Bestellungen (Isotope):** nur lesend (`order_list`, `order_get`), dazu
+  Umsätze je Zeitraum (`order_statistics`). Kundendaten sind ausgeblendet, bis
+  ein Administrator sie freischaltet. Zahlungsdaten werden nie ausgegeben.
 - **News-Kategorien:** anlegen, ändern, verschieben und löschen; `news_get`
   zeigt Kategorien und Tags, `news_update` weist sie zu.
 - **Sprachen:** Seiten (`page_language_link_*`) sowie News, Events und FAQ

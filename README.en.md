@@ -47,6 +47,7 @@ vendor/bin/contao-console contao:mcp:config --backend-url=https://www.example.co
 | Path (`--path`) | Endpoint path, default `/mcp`. Clear the Symfony cache in prod after changing it. |
 | Authentication (`--auth-mode`) | `oauth` (OAuth 2.1 and API tokens, recommended), `token` (API tokens only) or `none` (local development, loopback only). |
 | Lazy mode (`--lazy-mode=on`) | `tools/list` only lists the base tools and `tools_search`, `tool_describe`, `tool_call`; the client looks up the other tools when needed. Saves context in clients with many tools. Disabled tools stay unreachable. |
+| Customer data in orders (`--order-customer-data=on`) | Isotope only: show names, addresses, e-mail addresses and notes of customers in `order_get`. Default: off. Payment data is never returned. |
 
 The configuration is stored in `var/mcp/config.json`, the OAuth keys in
 `var/mcp/oauth-keys.json` (mode 0600, created on first use).
@@ -136,11 +137,13 @@ The tools for [Notification Center](https://github.com/terminal42/contao-notific
 [ChangeLanguage](https://github.com/terminal42/contao-changelanguage),
 [news categories](https://github.com/codefog/contao-news_categories),
 [nodes](https://github.com/terminal42/contao-node),
-[RockSolid Slider](https://github.com/madeyourday/contao-rocksolid-slider) and
-[RockSolid Columns](https://github.com/madeyourday/contao-rocksolid-columns) are only
+[RockSolid Slider](https://github.com/madeyourday/contao-rocksolid-slider),
+[RockSolid Columns](https://github.com/madeyourday/contao-rocksolid-columns) and
+[Isotope eCommerce](https://github.com/isotope/core) (3.x, Contao 5.7.4 or later) are only
 listed if the package is installed. A direct call without it returns
 `extension_not_available` and names the package. Notification Center, URL
-rewrites, Leads, news categories and nodes do not support Contao 6.0 yet.
+rewrites, Leads, news categories, nodes and Isotope do not support Contao 6.0
+yet.
 
 - **Nodes:** create, change, move and delete reusable content blocks and
   folders (`node_*`). The `content_*` tools maintain their content with
@@ -152,7 +155,14 @@ rewrites, Leads, news categories and nodes do not support Contao 6.0 yet.
 - **Columns:** `columns_create` creates a multi-column area with its content
   and sets the start and stop elements itself. The other tools prevent
   duplicate stop elements and warn about incomplete columns.
-
+- **Shop (Isotope):** create, change and delete products and variants
+  (`product_*`) with categories, images, prices and tiered prices.
+  `product_type_get` lists the fields of a product type. The allowed product
+  types of the users apply. New products stay unpublished, and ordered products
+  cannot be deleted.
+- **Orders (Isotope):** read only (`order_list`, `order_get`), plus the revenue
+  of a period (`order_statistics`). Customer data is hidden until an
+  administrator enables it. Payment data is never returned.
 - **News categories:** create, change, move and delete them; `news_get` shows
   categories and tags, `news_update` assigns them.
 - **Languages:** link pages (`page_language_link_*`) and news, events and FAQs

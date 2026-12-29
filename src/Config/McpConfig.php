@@ -23,6 +23,7 @@ final class McpConfig
         public readonly bool $lazyMode = false,
         public readonly string|null $testEmail = null,
         public readonly array $disabledTools = [],
+        public readonly bool $orderCustomerData = false,
     ) {
         if (!self::isValidPath($path)) {
             throw new \InvalidArgumentException(\sprintf('Invalid endpoint path "%s".', $path));
@@ -49,6 +50,7 @@ final class McpConfig
             lazyMode: (bool) ($data['lazy_mode'] ?? false),
             testEmail: \is_string($data['test_email'] ?? null) && '' !== $data['test_email'] ? $data['test_email'] : null,
             disabledTools: \is_array($disabledTools) ? array_values(array_filter($disabledTools, 'is_string')) : [],
+            orderCustomerData: (bool) ($data['order_customer_data'] ?? false),
         );
     }
 
@@ -66,6 +68,7 @@ final class McpConfig
             'lazy_mode' => $this->lazyMode,
             'test_email' => $this->testEmail,
             'disabled_tools' => $this->disabledTools,
+            'order_customer_data' => $this->orderCustomerData,
         ];
     }
 

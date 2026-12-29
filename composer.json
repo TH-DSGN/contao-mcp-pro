@@ -56,6 +56,7 @@
         "madeyourday/contao-rocksolid-columns": "Column tool",
         "madeyourday/contao-rocksolid-slider": "Slider and slide tools",
         "terminal42/contao-node": "Node tools",
+        "isotope/isotope-core": "Product tools and read-only order tools (3.x)",
         "terminal42/contao-changelanguage": "Language link tools"
     },
     "conflict": {

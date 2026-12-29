@@ -18,9 +18,11 @@ final class VersionRecords
 
     /**
      * Versions of users and members contain password hashes and 2FA data; a restore
-     * would bring back old passwords. Tables of this bundle hold tokens.
+     * would bring back old passwords. Tables of this bundle hold tokens. Payment
+     * methods and shop configurations of Isotope hold credentials of payment
+     * providers and bank details.
      */
-    private const EXCLUDED = ['tl_user', 'tl_member'];
+    private const EXCLUDED = ['tl_user', 'tl_member', 'tl_iso_config', 'tl_iso_payment'];
 
     public function __construct(
         private readonly Connection $connection,
@@ -36,7 +38,7 @@ final class VersionRecords
     public function fetch(string $table, int $id): array
     {
         if (\in_array(strtolower($table), self::EXCLUDED, true) || str_starts_with(strtolower($table), 'tl_mcp_')) {
-            throw new ToolException(ErrorCode::PermissionDenied, \sprintf('Versions of "%s" are not available via MCP (they contain passwords or tokens).', $table), 'Use the version menu in the back end.');
+            throw new ToolException(ErrorCode::PermissionDenied, \sprintf('Versions of "%s" are not available via MCP (they contain passwords, tokens or bank details).', $table), 'Use the version menu in the back end.');
         }
 
         try {

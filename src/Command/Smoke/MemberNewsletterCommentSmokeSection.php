@@ -120,7 +120,7 @@ final class MemberNewsletterCommentSmokeSection implements SmokeSectionInterface
 
         $group = $runner->call('member_group_create', ['fields' => ['name' => \sprintf($title, 'group')]]);
         $groupId = (int) ($group->data['id'] ?? 0);
-        $member = $runner->call('member_create', ['fields' => ['firstname' => 'Erika', 'lastname' => 'Smoke', 'email' => 'mcp-smoke-erika-'.$f->suffix.'@example.invalid', 'groups' => [$groupId]]]);
+        $member = $runner->call('member_create', ['fields' => ['firstname' => 'Erika', 'lastname' => 'Smoke', 'country' => 'DE', 'email' => 'mcp-smoke-erika-'.$f->suffix.'@example.invalid', 'groups' => [$groupId]]]);
         $memberId = (int) ($member->data['id'] ?? 0);
         $runner->assert(!$group->isError && !$member->isError && $memberId > 0, 'member_create creates a member in a group');
 

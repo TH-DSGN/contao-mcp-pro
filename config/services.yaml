@@ -23,6 +23,8 @@ services:
             tags: ['contao_mcp.dca_adjuster']
         ThDsgn\ContaoMcpBundle\Security\RecordAccessInterface:
             tags: ['contao_mcp.record_access']
+        ThDsgn\ContaoMcpBundle\Tool\Support\RecordFieldAdjusterInterface:
+            tags: ['contao_mcp.record_field_adjuster']
 
     ThDsgn\ContaoMcpBundle\:
         resource: '../src/'
@@ -39,12 +41,17 @@ services:
             - '../src/Controller/OAuth/Cors.php'
             - '../src/Security/UrlGuard.php'
             - '../src/Writer/McpDataContainer.php'
+            - '../src/Writer/McpDataContainerTrait.php'
+            - '../src/Writer/IsotopeProductDataContainer.php'
             - '../src/Writer/FieldError.php'
             - '../src/Writer/WriteResult.php'
             - '../src/Usage/Usage.php'
             - '../src/Tool/Support/ListArguments.php'
             - '../src/Tool/Entity/EntityDefinition.php'
             - '../src/Tool/Entity/EntityFilter.php'
+            - '../src/Tool/Isotope/IsotopeEntities.php'
+            - '../src/Tool/Isotope/OrderEntities.php'
+            - '../src/Tool/Isotope/PriceFormat.php'
             - '../src/Config/AuthMode.php'
             - '../src/Config/McpConfig.php'
             - '../src/License/LicenseStatus.php'
@@ -118,6 +125,10 @@ services:
             $notificationCenter: '@?Terminal42\NotificationCenterBundle\NotificationCenter'
             $typeRegistry: '@?Terminal42\NotificationCenterBundle\NotificationType\NotificationTypeRegistry'
 
+    ThDsgn\ContaoMcpBundle\Tool\Support\DcaSchema:
+        arguments:
+            $recordFieldAdjusters: !tagged_iterator contao_mcp.record_field_adjuster
+
     ThDsgn\ContaoMcpBundle\Security\DcaAdjustments:
         arguments:
             $adjusters: !tagged_iterator contao_mcp.dca_adjuster
@@ -125,6 +136,11 @@ services:
     ThDsgn\ContaoMcpBundle\Security\PermissionGuard:
         arguments:
             $recordAccess: !tagged_iterator contao_mcp.record_access
+            $voters: !tagged_iterator security.voter
+
+    ThDsgn\ContaoMcpBundle\Tool\Isotope\ProductImages:
+        arguments:
+            $imageExtensions: '%contao.image.valid_extensions%'
 
     ThDsgn\ContaoMcpBundle\Tool\Slider\SliderDcaAdjuster:
         arguments:

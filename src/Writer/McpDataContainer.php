@@ -4,45 +4,34 @@ declare(strict_types=1);
 
 namespace ThDsgn\ContaoMcpBundle\Writer;
 
-use Contao\Backend;
+use Contao\DataContainer;
 use Contao\DC_Folder;
 use Contao\DC_Table;
+use Isotope\CoreBundle\DataContainer\ProductData;
 
 /**
- * The data container handed to DCA callbacks when the MCP writer saves a record. Many
- * core listeners require a DC_Table, so it extends it, but skips the constructor that
- * reads the back end request: table, ID, field and value are set directly.
+ * The data container handed to DCA callbacks when the MCP writer saves a record.
+ * Many core listeners require a DC_Table, so it extends it.
  */
-final class McpDataContainer extends DC_Table
+final class McpDataContainer extends DC_Table implements WriterDataContainerInterface
 {
-    private readonly int|string $callbackId;
+    use McpDataContainerTrait;
 
     /**
+     * The data container for a table. Listeners of some extensions require the driver
+     * of the extension.
+     *
      * @param array<string, mixed> $row
      */
-    public function __construct(string $table, int $id, array $row = [])
+    public static function forTable(string $table, int $id, array $row = []): DataContainer&WriterDataContainerInterface
     {
-        // Skip DC_Table::__construct(), it handles the back end request
-        Backend::__construct();
+        $driver = $GLOBALS['TL_DCA'][$table]['config']['dataContainer'] ?? null;
 
-        $this->strTable = $table;
-        $this->intId = $id;
-        $this->callbackId = self::callbackId($table, $id, $row);
-        $this->objActiveRecord = (object) $row;
-        $this->intCurrentPid = (int) ($row['pid'] ?? 0);
+        if (\is_string($driver) && class_exists(ProductData::class) && is_a($driver, ProductData::class, true)) {
+            return new IsotopeProductDataContainer($table, $id, $row);
+        }
 
-        $config = $GLOBALS['TL_DCA'][$table]['config'] ?? [];
-
-        $this->ptable = $config['dynamicPtable'] ?? false ? ($row['ptable'] ?? null) : ($config['ptable'] ?? null);
-        $this->ctable = $config['ctable'] ?? null;
-    }
-
-    /**
-     * @param string $strKey
-     */
-    public function __get($strKey): mixed
-    {
-        return 'id' === $strKey ? $this->callbackId : parent::__get($strKey);
+        return new self($table, $id, $row);
     }
 
     /**
@@ -60,45 +49,5 @@ final class McpDataContainer extends DC_Table
         }
 
         return $id;
-    }
-
-    public function recordId(): int
-    {
-        return (int) $this->intId;
-    }
-
-    public function setField(string $field, mixed $currentValue): void
-    {
-        $this->strField = $field;
-        $this->strInputName = $field;
-        $this->varValue = $currentValue;
-    }
-
-    public function setRecordValue(string $field, mixed $value): void
-    {
-        if (\is_object($this->objActiveRecord)) {
-            $this->objActiveRecord->{$field} = $value;
-        }
-    }
-
-    /**
-     * The current database row.
-     *
-     * @return array<string, mixed>|null
-     */
-    public function getActiveRecord(): array|null
-    {
-        self::clearCurrentRecordCache($this->intId, $this->strTable);
-
-        return $this->getCurrentRecord();
-    }
-
-    /**
-     * Values are stored by the RecordWriter.
-     *
-     * @param bool $blnSkipFormSubmitCheck
-     */
-    protected function save($varValue, $blnSkipFormSubmitCheck = false): void
-    {
     }
 }

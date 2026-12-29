@@ -32,6 +32,15 @@ class UsageFinder implements ResetInterface
     private const IGNORED_TABLES = [
         'tl_crawl_queue',
         'tl_cron_job',
+        // Isotope: carts and orders keep copies of the data, the categories of a product
+        // are found through its "pages" field
+        'tl_iso_order_document',
+        'tl_iso_order_transaction',
+        'tl_iso_order_transaction_event',
+        'tl_iso_product_category',
+        'tl_iso_product_collection',
+        'tl_iso_product_collection_item',
+        'tl_iso_product_collection_log',
         'tl_lead',
         'tl_lead_data',
         'tl_lead_export',

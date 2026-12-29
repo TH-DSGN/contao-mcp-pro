@@ -28,6 +28,11 @@ final class SiteInfoTool implements ToolInterface
         'terminal42/contao-leads',
         'madeyourday/contao-rocksolid-custom-elements',
         'terminal42/contao-changelanguage',
+        'codefog/contao-news_categories',
+        'terminal42/contao-node',
+        'madeyourday/contao-rocksolid-slider',
+        'madeyourday/contao-rocksolid-columns',
+        'isotope/isotope-core',
     ];
 
     public function __construct(

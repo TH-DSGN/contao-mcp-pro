@@ -21,12 +21,25 @@ class DcaSchema
     public const OVERRIDES = 'mcp_type_overrides';
 
     /**
+     * DCA key for fields without a column whose values are in a relation table, see
+     * Relations::relation(). Set by DCA adjusters.
+     */
+    public const RELATION = 'mcp_relation';
+
+    /**
      * Input types whose values are written by editors or visitors and must be treated
      * as untrusted text (prompt injection).
      */
     private const TEXT_INPUT_TYPES = ['text', 'textarea', 'inputUnit', 'listWizard', 'keyValueWizard', 'tableWizard', 'metaWizard', 'optionWizard'];
 
     private const CORE_FIELDS = ['id', 'pid', 'ptable', 'sorting', 'tstamp', 'type'];
+
+    /**
+     * @param iterable<RecordFieldAdjusterInterface> $recordFieldAdjusters
+     */
+    public function __construct(private readonly iterable $recordFieldAdjusters = [])
+    {
+    }
 
     public function isLoaded(string $table): bool
     {
@@ -64,6 +77,13 @@ class DcaSchema
     public function recordField(string $table, string $name, array $row): array|null
     {
         $config = $this->field($table, $name);
+
+        if (null !== $config) {
+            foreach ($this->recordFieldAdjusters as $adjuster) {
+                $config['eval'] = [...\is_array($config['eval'] ?? null) ? $config['eval'] : [], ...$adjuster->evalFor($table, $name, $row)];
+            }
+        }
+
         $type = $row['type'] ?? null;
         $override = \is_string($type) ? ($GLOBALS['TL_DCA'][$table][self::OVERRIDES][$type][$name] ?? null) : null;
 
@@ -254,7 +274,7 @@ class DcaSchema
                 return $fields;
             }
 
-            $dc = new McpDataContainer($table, $id, $row);
+            $dc = McpDataContainer::forTable($table, $id, $row);
         }
 
         if ($id > 0) {
@@ -281,7 +301,7 @@ class DcaSchema
 
         return array_values(array_filter(
             array_unique(self::split($palette)),
-            static fn (string $name): bool => \in_array($name, $fields, true) || isset($config[$name]['sql']),
+            static fn (string $name): bool => \in_array($name, $fields, true) || isset($config[$name]['sql']) || isset($config[$name][self::RELATION]),
         ));
     }
 

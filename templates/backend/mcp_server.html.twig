@@ -110,6 +110,8 @@
                 <div><input type="text" id="mcp_none_user" name="none_mode_user" value="{{ config.noneModeUser }}" class="tl_text"><p class="muted">{{ 'MCP.none_mode_user_hint'|trans({}, d) }}</p></div>
                 <label for="mcp_lazy">{{ 'MCP.lazy_mode'|trans({}, d) }}</label>
                 <div><input type="checkbox" id="mcp_lazy" name="lazy_mode" value="1" {{ config.lazyMode ? 'checked' : '' }}> <span class="muted">{{ 'MCP.lazy_mode_hint'|trans({}, d) }}</span></div>
+                <label for="mcp_order_customers">{{ 'MCP.order_customer_data'|trans({}, d) }}</label>
+                <div><input type="checkbox" id="mcp_order_customers" name="order_customer_data" value="1" {{ config.orderCustomerData ? 'checked' : '' }}> <span class="muted">{{ 'MCP.order_customer_data_hint'|trans({}, d) }}</span></div>
                 <label for="mcp_mail">{{ 'MCP.test_email'|trans({}, d) }}</label>
                 <div><input type="email" id="mcp_mail" name="test_email" value="{{ config.testEmail }}" class="tl_text"><p class="muted">{{ 'MCP.test_email_hint'|trans({}, d) }}</p></div>
             </div>

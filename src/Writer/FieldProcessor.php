@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ThDsgn\ContaoMcpBundle\Writer;
 
 use Contao\Config;
+use Contao\DataContainer;
 use Contao\Date;
 use Contao\StringUtil;
 use Contao\Validator;
@@ -52,13 +53,18 @@ class FieldProcessor
      *
      * @throws FieldError
      */
-    public function process(string $table, string $field, array $config, mixed $input, mixed $currentValue, McpDataContainer $dc): mixed
+    public function process(string $table, string $field, array $config, mixed $input, mixed $currentValue, DataContainer&WriterDataContainerInterface $dc): mixed
     {
         $widget = $this->widget($table, $field, $config, $currentValue, $dc);
         $rowProperty = self::ROW_WIDGETS[$config['inputType'] ?? ''] ?? null;
 
         if (null !== $rowProperty) {
             $rowFields = self::property($widget, $rowProperty);
+
+            if (($config['eval']['mcpInput'] ?? null) instanceof \Closure) {
+                $input = $config['eval']['mcpInput']($input, StringUtil::deserialize($currentValue));
+            }
+
             $raw = $this->rowsToPost($config, \is_array($rowFields) ? $rowFields : [], $input, $currentValue);
 
             $this->validateRows($widget, $field, $raw);
@@ -121,7 +127,7 @@ class FieldProcessor
      *
      * @throws FieldError
      */
-    public function widget(string $table, string $field, array $config, mixed $currentValue, McpDataContainer $dc): Widget
+    public function widget(string $table, string $field, array $config, mixed $currentValue, DataContainer&WriterDataContainerInterface $dc): Widget
     {
         $class = $GLOBALS['BE_FFL'][$config['inputType'] ?? ''] ?? null;
 
@@ -151,6 +157,12 @@ class FieldProcessor
     public function toPost(array $config, mixed $input, mixed $currentValue = null): mixed
     {
         $eval = \is_array($config['eval'] ?? null) ? $config['eval'] : [];
+
+        // Fields with a storage format of their own (eval.mcpInput, set by a DCA adjuster)
+        if (($eval['mcpInput'] ?? null) instanceof \Closure) {
+            $input = $eval['mcpInput']($input, StringUtil::deserialize($currentValue));
+        }
+
         $multiple = (bool) ($eval['multiple'] ?? false);
         $inputType = $config['inputType'] ?? null;
 
