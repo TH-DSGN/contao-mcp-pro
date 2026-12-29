@@ -28,7 +28,7 @@ final class IsotopeEntities
         'name' => ['type' => 'string', 'description' => 'Product name.'],
         'sku' => ['type' => 'string', 'description' => 'Article number, must be unique.'],
         'alias' => ['type' => 'string', 'description' => 'URL alias; generated if omitted.'],
-        'teaser' => ['type' => 'string', 'description' => 'Short text (HTML).'],
+        'teaser' => ['type' => 'string', 'description' => 'Short text for lists. Plain text: the shop shows HTML tags as text.'],
         'description' => ['type' => 'string', 'description' => 'Description (HTML).'],
         'pages' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Categories of the product: page IDs. Replaces the current categories.'],
         'price' => ['description' => 'Price as "19.90" or {"price": "19.90", "tax_class": id}. Only for product types without advanced prices.'],

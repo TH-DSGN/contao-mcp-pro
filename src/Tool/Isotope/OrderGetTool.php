@@ -30,7 +30,7 @@ final class OrderGetTool extends EntityGetTool
 
     public function getDescription(): string
     {
-        return 'Returns an order with its items, totals and status. Read only. Customer data (addresses, notes, product configuration) is left out unless an administrator enabled it in the MCP settings; payment data is never returned.';
+        return 'Returns an order with its items, totals, taxes and status. Read only. "total" includes taxes and shipping, "net_total" is the total without taxes (null if unknown). "total_price" of an item is the price of all pieces, "unit_price" of one piece; both are shown like in the shop, with or without taxes. Customer data (addresses, notes, product configuration) is left out unless an administrator enabled it in the MCP settings; payment data is never returned.';
     }
 
     public function execute(array $arguments, ToolContext $context): array
@@ -39,6 +39,8 @@ final class OrderGetTool extends EntityGetTool
 
         $row = $this->fetchReadable((int) ($arguments['id'] ?? 0));
         $showCustomer = $this->config->get()->orderCustomerData;
+        $items = $this->services->connection->fetchAllAssociative('SELECT * FROM tl_iso_product_collection_item WHERE pid = ? ORDER BY sorting, id', [(int) $row['id']]);
+        $totalData = array_column($items, 'price_data', 'type')['total'] ?? null;
 
         $order = [
             'id' => (int) $row['id'],
@@ -51,14 +53,14 @@ final class OrderGetTool extends EntityGetTool
             'shipped_at' => RecordPresenter::isoDate($row['date_shipped']),
             'currency' => (string) $row['currency'],
             'subtotal' => (string) $row['subtotal'],
-            'tax_free_subtotal' => (string) $row['tax_free_subtotal'],
             'total' => (string) $row['total'],
-            'tax_free_total' => (string) $row['tax_free_total'],
+            'net_total' => OrderPrice::netTotal($row['total'], $totalData, $row['tax_free_total']),
+            'taxes' => OrderPrice::taxes($totalData),
             'config' => $this->name('tl_iso_config', (int) $row['config_id']),
             'payment_method' => $this->name('tl_iso_payment', (int) $row['payment_id']),
             'shipping_method' => $this->name('tl_iso_shipping', (int) $row['shipping_id']),
             'guest_order' => 0 === (int) $row['member'],
-            'items' => $this->items((int) $row['id'], $showCustomer),
+            'items' => $this->items($items, $showCustomer),
             'customer_data' => $showCustomer ? 'included' : 'hidden (an administrator can enable it in the MCP settings)',
         ];
 
@@ -69,7 +71,7 @@ final class OrderGetTool extends EntityGetTool
             $order['notes'] = (string) $row['notes'];
         }
 
-        return [...$order, '_untrusted_fields' => ['items', ...$showCustomer ? ['billing_address', 'shipping_address', 'notes'] : []]];
+        return [...$order, '_untrusted_fields' => ['items', 'taxes', ...$showCustomer ? ['billing_address', 'shipping_address', 'notes'] : []]];
     }
 
     protected function isVisible(array $row): bool
@@ -83,20 +85,23 @@ final class OrderGetTool extends EntityGetTool
     }
 
     /**
+     * @param list<array<string, mixed>> $rows
+     *
      * @return list<array<string, mixed>>
      */
-    private function items(int $orderId, bool $showCustomer): array
+    private function items(array $rows, bool $showCustomer): array
     {
         $items = [];
 
-        foreach ($this->services->connection->fetchAllAssociative('SELECT * FROM tl_iso_product_collection_item WHERE pid = ? ORDER BY sorting, id', [$orderId]) as $row) {
+        foreach ($rows as $row) {
             $item = [
                 'type' => (string) $row['type'],
                 'label' => html_entity_decode((string) $row['label'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'sku' => (string) $row['sku'],
                 'quantity' => (int) $row['quantity'],
-                'price' => (string) $row['price'],
-                'tax_free_price' => (string) $row['tax_free_price'],
+                'unit_price' => OrderPrice::unitPrice($row['price'], $row['quantity'], $row['price_data']),
+                'total_price' => (string) $row['price'],
+                'tax_rates' => OrderPrice::rates($row['price_data']),
                 'product_id' => 1 === preg_match('/^tl_iso_product\.(\d+)$/', (string) $row['identifier'], $match) ? (int) $match[1] : null,
             ];
 

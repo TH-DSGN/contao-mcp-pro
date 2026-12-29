@@ -61,7 +61,7 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
             $types = $runner->call('product_type_get', ['id' => $variants]);
             $runner->assert(\in_array($type, $runner->idsOf($runner->call('product_type_list')->data), true) && ['name', 'sku', 'price', 'published'] === array_column($types->data['variant_fields'] ?? [], 'name') && ['name'] === ($types->data['inheritable_fields'] ?? null), 'product_type_list and product_type_get describe the product type');
 
-            $fields = ['name' => 'Shirt & '.$f->suffix, 'sku' => 'MCP-'.$f->suffix, 'teaser' => '<p>Soft</p>', 'price' => ['price' => '19.9', 'tax_class' => $tax], 'pages' => [$second, $first]];
+            $fields = ['name' => 'Shirt & '.$f->suffix, 'sku' => 'MCP-'.$f->suffix, 'teaser' => 'Soft', 'price' => ['price' => '19.9', 'tax_class' => $tax], 'pages' => [$second, $first]];
             $dry = $runner->call('product_create', ['type_id' => $type, 'fields' => $fields, 'dry_run' => true]);
             $runner->assert(!$dry->isError && 0 === $this->count($type), 'product_create dry run stores nothing'.$this->message($dry));
 
@@ -87,6 +87,11 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
 
             $runner->assert(!$moved->isError && [$first] === array_column($runner->call('product_get', ['id' => $id])->data['pages'] ?? [], 'id') && $versions < $this->versions($id), 'product_update replaces the categories and adds a version'.$this->message($moved));
             $runner->assert([$id] === $runner->idsOf($runner->call('product_list', ['filters' => ['page_id' => $first, 'type' => $type]])->data), 'product_list filters by category and type');
+
+            $article = $f->insert('tl_article', ['pid' => $first, 'sorting' => 128, 'tstamp' => time(), 'title' => 'Checkout', 'alias' => 'mcp-checkout-'.$f->suffix, 'inColumn' => 'main']);
+            $checkout = $runner->call('content_create', ['parent_id' => $article, 'fields' => ['type' => 'iso_checkout', 'iso_checkout_method' => 'guest', 'orderCompleteJumpTo' => $second]]);
+            $f->track('tl_content', $this->id($checkout));
+            $runner->assert('guest' === ($checkout->data['changes']['iso_checkout_method']['new'] ?? null) && $second === ($checkout->data['changes']['orderCompleteJumpTo']['new'] ?? null), 'content_create reports the settings of a checkout element'.$this->message($checkout));
 
             $file = $this->images($runner, $id, $first);
 
@@ -209,7 +214,7 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
                 $runner->assert($types === $listed && 'not_found' === $this->error($as->call('product_create', ['type_id' => $other, 'fields' => ['name' => 'x']])), 'product_type_list and product_create (editor) are limited to the allowed product types');
                 $runner->assert([] === array_diff($runner->idsOf($as->call('product_list', ['q' => $f->suffix])->data), [$id, $parent]), 'product_list (editor) hides products of other types');
 
-                $changed = $as->call('product_update', ['id' => $id, 'fields' => ['teaser' => '<p>Editor</p>']]);
+                $changed = $as->call('product_update', ['id' => $id, 'fields' => ['teaser' => 'Editor']]);
                 $runner->assert(!$changed->isError, 'product_update (editor) works for an allowed product type'.$this->message($changed));
 
                 $variant = $as->call('product_variant_create', ['product_id' => $parent, 'fields' => ['name' => 'Editor', 'sku' => 'MCP-'.$f->suffix.'-E', 'price' => '5']]);
@@ -249,7 +254,6 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
             'config_id' => $configId,
             'currency' => 'EUR',
             'total' => $total,
-            'tax_free_total' => $total,
             'notes' => 'Secret note',
             'payment_data' => 'secret-payment',
             ...$extra,
@@ -260,7 +264,10 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
         $cart = $order($config, '99.00', ['type' => 'cart']);
         $address = $f->insert('tl_iso_address', ['tstamp' => time(), 'ptable' => 'tl_iso_product_collection', 'pid' => $first, 'lastname' => 'Mustermann']);
         $this->connection->update('tl_iso_product_collection', ['billing_address_id' => $address], ['id' => $first]);
-        $f->insert('tl_iso_product_collection_item', ['tstamp' => time(), 'pid' => $first, 'type' => 'product', 'identifier' => 'tl_iso_product.'.$product, 'label' => 'Shirt', 'sku' => 'S', 'quantity' => 2, 'price' => '5.05', 'configuration' => serialize(['engraving' => 'Secret text'])]);
+        $f->insert('tl_iso_product_collection_item', ['tstamp' => time(), 'pid' => $first, 'type' => 'product', 'identifier' => 'tl_iso_product.'.$product, 'label' => 'Shirt', 'sku' => 'S', 'quantity' => 2, 'price' => '10.10', 'configuration' => serialize(['engraving' => 'Secret text']), 'price_data' => json_encode(['unit_price' => 5.05, 'quantity' => 2, 'total_price' => 10.1])]);
+
+        // Like an order of the shop: the tax_free_* columns stay 0
+        $f->insert('tl_iso_product_collection_item', ['tstamp' => time(), 'pid' => $first, 'type' => 'total', 'sorting' => 2, 'quantity' => 1, 'price' => '10.10', 'price_data' => json_encode(['unit_price' => 10.1, 'quantity' => 1, 'total_price' => 10.1, 'calculated_taxes' => ['1' => ['id' => '1', 'amount' => 1.6126, 'tax_rate' => 19, 'price' => 8.4874, 'label' => '19% VAT', 'number' => 1]]])]);
 
         $list = $runner->call('order_list', ['from' => '2001-02-03', 'to' => '2001-02-03', 'filters' => ['order_status' => 'mcp_smoke']]);
 
@@ -276,7 +283,11 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
 
             $hidden = $runner->call('order_get', ['id' => $first]);
             $json = (string) json_encode([$hidden->data, $list->data]);
+
             $runner->assert(!$hidden->isError && $product === ($hidden->data['items'][0]['product_id'] ?? null) && !str_contains($json, 'Mustermann') && !str_contains($json, 'ecret'), 'order_get returns the items and hides customer data by default'.$this->message($hidden));
+
+            $runner->assert('8.49' === ($hidden->data['net_total'] ?? null) && [['label' => '19% VAT', 'rate' => 19.0, 'amount' => '1.61']] === ($hidden->data['taxes'] ?? null), 'order_get returns the net total and the taxes');
+            $runner->assert(['5.05', '10.10'] === [$hidden->data['items'][0]['unit_price'] ?? null, $hidden->data['items'][0]['total_price'] ?? null], 'order_get tells the unit price from the price of all pieces');
 
             $this->config->save($before
                 ->with(['order_customer_data' => true]));
@@ -291,6 +302,7 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
         $statistics = $runner->call('order_statistics', $period)->data;
 
         $runner->assert('30.30' === ($statistics['totals'][0]['total'] ?? null) && 2 === ($statistics['totals'][0]['orders'] ?? null) && '2001-02' === ($statistics['by_month'][0]['period'] ?? null), 'order_statistics sums the orders of a period');
+        $runner->assert(\array_key_exists('net_total', $statistics['totals'][0] ?? []) && null === $statistics['totals'][0]['net_total'], 'order_statistics gives no net total if an order has no tax data');
         $runner->assert('permission_denied' === $this->error($runner->call('product_delete', ['id' => $product, 'dry_run' => true])), 'product_delete refuses a product that was ordered');
 
         $run = fn (mixed $user, \Closure $checks): mixed => $this->securityContext->runAs($user, static fn (): mixed => $checks(new SmokeRunner($runner->registry, $runner->executor, new ToolContext($user, 'smoke_test'))));
@@ -298,7 +310,7 @@ final class IsotopeSmokeSection implements SmokeSectionInterface
         $run(
             $f->editor('orders', $page, ['iso_orders'], groupFields: ['iso_configs' => serialize([$config])]),
             function (SmokeRunner $as) use ($runner, $first, $second, $period): void {
-                $runner->assert([$first] === $runner->idsOf($as->call('order_list', ['from' => $period['from'], 'to' => $period['to'], 'filters' => $period['filters']])->data) && 'not_found' === $this->error($as->call('order_get', ['id' => $second])) && '10.10' === ($as->call('order_statistics', $period)->data['totals'][0]['total'] ?? null), 'orders and revenue (editor) are limited to the allowed shop configurations');
+                $runner->assert([$first] === $runner->idsOf($as->call('order_list', ['from' => $period['from'], 'to' => $period['to'], 'filters' => $period['filters']])->data) && 'not_found' === $this->error($as->call('order_get', ['id' => $second])) && ['10.10', '8.49'] === array_values(array_intersect_key($as->call('order_statistics', $period)->data['totals'][0] ?? [], ['total' => 0, 'net_total' => 0])), 'orders and revenue (editor) are limited to the allowed shop configurations');
             },
         );
 

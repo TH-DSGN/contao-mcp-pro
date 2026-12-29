@@ -6,6 +6,24 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-30
+
+### Fixed
+
+- Isotope orders: the net amounts were always 0, because Isotope 3 no longer
+  fills their columns. `order_get` and `order_statistics` now return
+  `net_total` from the stored tax data (null if there is none) instead of
+  `tax_free_total`; `order_get` also lists the taxes.
+- `order_get` returns `unit_price` and `total_price` of an item instead of
+  `price`, which was the price of all pieces.
+- Fields without a database column of their own (virtual fields, Contao 5.7+,
+  e.g. `serverPagination` of the gallery or the settings of the Isotope
+  elements) can be cleared again: the new empty value was ignored without an
+  error. The write tools and `version_restore` now also report their old and
+  new values.
+- The Isotope tools describe the teaser of a product as plain text; the shop
+  shows HTML tags in it as text.
+
 ## [1.3.0] - 2026-12-29
 
 ### Added

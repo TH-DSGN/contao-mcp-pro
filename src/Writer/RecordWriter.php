@@ -199,6 +199,11 @@ class RecordWriter
             throw new ToolException(ErrorCode::NotFound, \sprintf('Version %d of record %d of "%s" does not exist.', $version, $id, $table), 'Call version_list to see the versions.');
         }
 
+        // Compare and check virtual fields one by one, a missing value is an empty field
+        $virtual = array_fill_keys(array_keys($this->virtualFields($table)), null);
+        $row = [...$virtual, ...$row];
+        $data = [...$virtual, ...$this->presenter->expandVirtualFields($table, $data)];
+
         // The values Versions::restore() writes (it skips these fields as well)
         $restored = array_diff_key(array_intersect_key($data, $row), array_flip(['id', 'pid', 'ptable', 'sorting', 'tstamp']));
         $restored = array_filter($restored, static fn (string $field): bool => false !== ($GLOBALS['TL_DCA'][$table]['fields'][$field]['eval']['versionize'] ?? null), ARRAY_FILTER_USE_KEY);
@@ -1270,7 +1275,8 @@ class RecordWriter
     {
         $row = $this->connection->fetchAssociative('SELECT * FROM '.$this->connection->quoteIdentifier($table).' WHERE id = ?', [$id]);
 
-        return false === $row ? [] : $row;
+        // Like DataContainer::getCurrentRecord(): virtual fields as separate values
+        return false === $row ? [] : $this->presenter->expandVirtualFields($table, $row);
     }
 
     /**
@@ -1307,9 +1313,9 @@ class RecordWriter
 
     private function differs(mixed $old, mixed $new): bool
     {
-        if (\is_array($new)) {
-            $new = serialize($new);
-        }
+        // Virtual fields may hold arrays
+        $old = \is_array($old) ? serialize($old) : $old;
+        $new = \is_array($new) ? serialize($new) : $new;
 
         return (string) $old !== (string) $new || (null === $old) !== (null === $new) && !('' === (string) $old && '' === (string) $new);
     }

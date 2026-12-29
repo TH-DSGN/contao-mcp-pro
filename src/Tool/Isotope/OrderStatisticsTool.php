@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ThDsgn\ContaoMcpBundle\Tool\Isotope;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Mcp\Schema\ToolAnnotations;
 use ThDsgn\ContaoMcpBundle\Tool\Entity\AbstractEntityTool;
 use ThDsgn\ContaoMcpBundle\Tool\Entity\EntityDefinition;
@@ -22,7 +23,7 @@ final class OrderStatisticsTool extends AbstractEntityTool
 
     public function getDescription(): string
     {
-        return 'Number of orders and revenue of the Isotope shop in a period, per currency and order status, optionally per day, month or year. Counts every submitted order you may see, also cancelled or unpaid ones: use "by_status" or the order_status filter to leave them out. Sums use the order total including tax and shipping.';
+        return 'Number of orders and revenue of the Isotope shop in a period, per currency and order status, optionally per day, month or year. Counts every submitted order you may see, also cancelled or unpaid ones: use "by_status" or the order_status filter to leave them out. "total" sums the order totals including taxes and shipping, "net_total" the same without taxes; it is null if an order has no tax data.';
     }
 
     public function getInputSchema(): array
@@ -82,11 +83,11 @@ final class OrderStatisticsTool extends AbstractEntityTool
         $status = [];
         $periods = [];
 
-        foreach ($qb->executeQuery()->iterateAssociative() as $row) {
-            if (!$this->services->guard->canRead(OrderEntities::ORDER, $row)) {
-                continue;
-            }
+        $rows = array_values(array_filter($qb->executeQuery()->fetchAllAssociative(), fn (array $row): bool => $this->services->guard->canRead(OrderEntities::ORDER, $row)));
+        $priceData = $this->priceData(array_map(static fn (array $row): int => (int) $row['id'], $rows));
 
+        foreach ($rows as $row) {
+            $row['net_total'] = OrderPrice::netTotal($row['total'], $priceData[(int) $row['id']] ?? null, $row['tax_free_total']);
             $currency = (string) $row['currency'];
 
             self::add($totals, $currency, ['currency' => $currency], $row);
@@ -114,6 +115,24 @@ final class OrderStatisticsTool extends AbstractEntityTool
     }
 
     /**
+     * The price data of the order totals, by order ID.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, mixed>
+     */
+    private function priceData(array $ids): array
+    {
+        $data = [];
+
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $data += $this->services->connection->fetchAllKeyValue("SELECT pid, price_data FROM tl_iso_product_collection_item WHERE type = 'total' AND pid IN (?)", [$chunk], [ArrayParameterType::INTEGER]);
+        }
+
+        return $data;
+    }
+
+    /**
      * Sums in cents, so that many orders do not add up rounding errors.
      *
      * @param array<string, array<string, mixed>> $sums
@@ -122,10 +141,10 @@ final class OrderStatisticsTool extends AbstractEntityTool
      */
     private static function add(array &$sums, string $key, array $labels, array $row): void
     {
-        $sums[$key] ??= [...$labels, 'orders' => 0, 'total' => 0, 'tax_free_total' => 0];
+        $sums[$key] ??= [...$labels, 'orders' => 0, 'total' => 0, 'net_total' => 0];
         ++$sums[$key]['orders'];
         $sums[$key]['total'] += (int) round((float) $row['total'] * 100);
-        $sums[$key]['tax_free_total'] += (int) round((float) $row['tax_free_total'] * 100);
+        $sums[$key]['net_total'] = null === $sums[$key]['net_total'] || null === $row['net_total'] ? null : $sums[$key]['net_total'] + (int) round((float) $row['net_total'] * 100);
     }
 
     /**
@@ -139,7 +158,7 @@ final class OrderStatisticsTool extends AbstractEntityTool
             static fn (array $sum): array => [
                 ...$sum,
                 'total' => number_format($sum['total'] / 100, 2, '.', ''),
-                'tax_free_total' => number_format($sum['tax_free_total'] / 100, 2, '.', ''),
+                'net_total' => null === $sum['net_total'] ? null : number_format($sum['net_total'] / 100, 2, '.', ''),
             ],
             $sums,
         ));

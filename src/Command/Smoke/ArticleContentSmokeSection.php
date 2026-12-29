@@ -61,6 +61,23 @@ final class ArticleContentSmokeSection implements SmokeSectionInterface
             $runner->assert(!$contentGet->isError && ['value' => 'Smoke headline', 'unit' => 'h1'] === ($contentGet->data['headline'] ?? null), 'content_get returns structured field values');
             $runner->assert(\in_array('headline', $contentGet->data['_untrusted_fields'] ?? [], true), 'content_get marks editorial text as untrusted');
 
+            // Contao 5.7+ stores fields without a column of their own in tl_content.jsonData
+            if (isset($GLOBALS['TL_DCA']['tl_content']['fields']['serverPagination']['targetColumn'])) {
+                $gallery = $f->insert('tl_content', ['pid' => $foreignArticle, 'ptable' => 'tl_article', 'sorting' => 256, 'tstamp' => time(), 'type' => 'gallery']);
+                $update = static fn (bool $value, bool $dryRun = false): array => $runner->call('content_update', ['id' => $gallery, 'fields' => ['serverPagination' => $value], 'dry_run' => $dryRun])->data;
+                $stored = static fn (): mixed => $runner->call('content_get', ['id' => $gallery])->data['serverPagination'] ?? null;
+
+                $set = $update(true);
+
+                $runner->assert(true === ($set['changes']['serverPagination']['new'] ?? null) && true === $stored(), 'content_update reports and stores a virtual field');
+                $runner->assert(false === ($update(true)['changed'] ?? null), 'content_update with the same value of a virtual field changes nothing');
+                $runner->assert(['old' => true, 'new' => false] === ($update(false, true)['changes']['serverPagination'] ?? null) && true === $stored(), 'content_update dry run shows the old and new value of a virtual field');
+                $runner->assert(true === ($update(false)['changed'] ?? null) && false === $stored(), 'content_update clears a virtual field');
+
+                $restore = $runner->call('version_restore', ['table' => 'tl_content', 'id' => $gallery, 'version' => 2]);
+                $runner->assert(!$restore->isError && true === ($restore->data['changes']['serverPagination']['new'] ?? null) && true === $stored(), 'version_restore restores and reports a virtual field');
+            }
+
             $editorRunner = new SmokeRunner($runner->registry, $runner->executor, new ToolContext($editor, 'smoke_test'));
             $pagesOnlyRunner = new SmokeRunner($runner->registry, $runner->executor, new ToolContext($noArticles, 'smoke_test'));
 
